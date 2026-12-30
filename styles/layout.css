@@ -64,7 +64,7 @@ main{
   font-weight:600;
 }
 body.light .top button.on,body.light .top button.on:hover{
-  background:linear-gradient(145deg,#7d5e29,#6b4f21);
+  background:linear-gradient(145deg,var(--acc),var(--acc-deep));
 }
 .datebar{
   justify-content:flex-start;
@@ -155,7 +155,7 @@ nav svg{
 .center{justify-content:center}
 form.row{flex-wrap:wrap}
 form.row input[type=text]{flex:1 1 150px}
-.done{text-decoration:line-through;color:var(--dim);opacity:.72}
+.done{text-decoration:line-through;color:var(--dim)}
 
 
 /* ── Responsive Editorial Grid ─────────────────────────────────── */

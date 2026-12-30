@@ -216,6 +216,7 @@ function readView(){
    <label class="row read-goal-row"><small class="read-goal-lbl">Annual reading goal</small><input type="number" min="1" max="365" value="${bookGoal}" data-bgoal aria-label="Annual reading goal"><small class="read-goal-lbl">books</small></label>
    <button type="button" class="link-toggle" data-a="yr-reading">Year in reading ›</button>
    <button type="button" class="link-toggle" data-a="bpin">${S.libraryPin?'PIN lock on':'Set PIN lock'}</button>
+   ${S.libraryPin?'<button type="button" class="link-toggle" data-a="block-now">Lock now</button>':''}
   </div>
  </section>
  <div class="read-grid">
@@ -278,7 +279,7 @@ function budgetView(){
  const rows=monthTx.map(t=>`<div class="tx-row">
   <div class="tx-info"><div class="tx-title">${esc(t.t)}</div><div class="tx-sub"><span>${new Date((t.d||iso(new Date()))+'T00:00').toLocaleDateString('en',{month:'short',day:'numeric'})}</span><span class="cat-pill">${esc(t.cat||'Other')}</span></div></div>
   <div class="tx-amt ${t.type=='inc'?'inc':'exp'}">${t.type=='inc'?'+':'−'}${fmtMoney(t.amt,curr)}</div>
-  <button class="tx-del" data-a="btxdel" data-i="${t.i}" aria-label="Delete ${esc(t.t)}">×</button>
+  <button type="button" class="tx-del" data-a="btxdel" data-i="${t.i}" aria-label="Delete ${esc(t.t)}">×</button>
  </div>`).join('');
   const defaultDate=bOff===0?iso(now):iso(new Date(mDate.getFullYear(),mDate.getMonth(),Math.min(now.getDate(),new Date(mDate.getFullYear(),mDate.getMonth()+1,0).getDate())));
   return `<div class="eyebrow">Private Ledger</div><h1>Budget <i>ledger</i></h1><p>An intentional monthly record of what comes in and what goes out.</p>
@@ -459,7 +460,7 @@ function reviewView(){
   const prios=r.prios||['','',''];
   body=`<h2>4. Plan the week</h2>
   <p>Choose up to three calm priorities for the week ahead. Send any of them straight to Today.</p>
-  ${[0,1,2].map(i=>`<div class="rev-prio"><b>${i+1}</b><input type="text" data-rprio="${i}" placeholder="Priority ${i+1}…" value="${esc(prios[i]||'')}" aria-label="Priority ${i+1}"><button data-a="rpush" data-i="${i}">+ Today</button></div>`).join('')}
+  ${[0,1,2].map(i=>`<div class="rev-prio"><b>${i+1}</b><input type="text" data-rprio="${i}" placeholder="Priority ${i+1}…" value="${esc(prios[i]||'')}" aria-label="Priority ${i+1}"><button type="button" data-a="rpush" data-i="${i}">+ Today</button></div>`).join('')}
   <h2 style="margin-top:20px">Sunday reset</h2>
   ${['Review last week','Plan next week','Tidy my space','Prep meals and clothes'].map((t,i)=>`<label class="check-lbl"><input type="checkbox" data-reset="${i}" ${done.includes(i)?'checked':''}><span>${t}</span></label>`).join('')}`;
  }

@@ -31,8 +31,8 @@ function toast(t,opts){
  document.querySelector('.toast')?.remove();
  clearTimeout(toastT);
  if(!opts?._requeue&&opts&&opts.label==='Undo'&&typeof opts.onAction==='function'){
-  undoStack.push({t,fn:opts.onAction});
-  if(undoStack.length>5)undoStack.shift();
+  undoStack.push({t,fn:opts.onAction,onExpire:opts.onExpire});
+  if(undoStack.length>5){const dropped=undoStack.shift();dropped?.onExpire?.()}
  }
  const d=document.createElement('div');
  d.className='toast';
@@ -56,7 +56,7 @@ function toast(t,opts){
  document.body.append(d);
  announce(t);
  const ms=opts?.ms||(opts?.label?6000:2400);
- const arm=()=>{clearTimeout(toastT);toastT=setTimeout(()=>{d.remove();undoStack=[]},ms)};
+ const arm=()=>{clearTimeout(toastT);toastT=setTimeout(()=>{d.remove();undoStack.forEach(x=>x.onExpire?.());undoStack=[]},ms)};
  d.addEventListener('mouseenter',()=>clearTimeout(toastT));
  d.addEventListener('mouseleave',arm);
  d.addEventListener('focusin',()=>clearTimeout(toastT));
@@ -81,8 +81,12 @@ const calm=()=>!!S.calm||matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ── Accessible confirmation modal with focus trap & inert bg ─── */
 let modalReturnFocus=null;
-function setBgInert(on){
- [document.getElementById('app'),document.getElementById('nav')].forEach(el=>{if(el)el.inert=!!on});
+function setBgInert(){
+ const modalOpen=!(document.getElementById('modal-root')?.hidden??true);
+ const readerOpen=!(document.getElementById('reader-root')?.hidden??true);
+ [document.getElementById('app'),document.getElementById('nav')].forEach(el=>{if(el)el.inert=modalOpen||readerOpen});
+ const rr=document.getElementById('reader-root');
+ if(rr)rr.inert=modalOpen;
 }
 function closeModal(){
  const root=document.getElementById('modal-root');

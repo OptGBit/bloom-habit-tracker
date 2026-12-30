@@ -91,6 +91,7 @@ function stopRTimerFor(bk){
  const mins=Math.max(1,Math.round((Date.now()-rTimer.start)/60000));
  const title=bk?bk.t:rTimer.title;
  rTimer=null;saveRTimer();draw();
+ if(typeof syncReaderTimerBtn==='function')syncReaderTimerBtn();
  openModal({
   title:'Log reading session',
   bodyHTML:`<p>You read <b>${esc(title)}</b> for <b>${mins} min</b>. How many pages did you finish?</p><label class="row" style="margin-top:10px"><span>Pages read</span><input type="number" id="rt-pages" min="0" max="999" value="0" style="width:96px"></label>`,
@@ -111,6 +112,84 @@ function stopRTimerFor(bk){
  setTimeout(()=>document.getElementById('rt-pages')?.select?.(),40);
 }
 
+let customBgUrl='',customAvatarUrl='';
+const LIGHT_THEMES=new Set(['alabaster','minimal','pastel','retro']);
+
+function applyAppearance(){
+ const th=S.theme||(S.light?'alabaster':'obsidian');
+ const isLight=LIGHT_THEMES.has(th);
+ S.light=isLight;
+ document.body.classList.toggle('light',isLight);
+ document.body.classList.toggle('calm',!!S.calm);
+ document.body.dataset.theme=th;
+ document.body.dataset.font=S.font||'editorial';
+ document.body.dataset.tsize=S.textSize||'md';
+ document.body.dataset.bgstyle=S.bgStyle||'gradient';
+ document.body.dataset.accent=S.accent||'champagne';
+ if(S.customAccent){
+  document.body.style.setProperty('--acc',S.customAccent);
+  document.body.style.setProperty('--acc-hi',S.customAccent);
+  document.body.style.setProperty('--acc-deep',S.customAccent);
+  document.body.style.setProperty('--chart-stroke',S.customAccent);
+ }else{
+  ['--acc','--acc-hi','--acc-deep','--chart-stroke'].forEach(p=>document.body.style.removeProperty(p));
+ }
+ const bgEl=document.getElementById('custom-bg');
+ if(bgEl){
+  bgEl.style.backgroundImage=customBgUrl?`url("${customBgUrl}")`:'';
+  bgEl.style.setProperty('--cbg-fit',S.bgFit||'cover');
+  bgEl.style.setProperty('--cbg-op',customBgUrl?String((S.bgOpacity==null?28:S.bgOpacity)/100):'0');
+  bgEl.style.setProperty('--cbg-blur',(S.bgBlur||0)+'px');
+ }
+ const meta=document.querySelector('meta[name="theme-color"]');
+ if(meta){
+  const bgMap={obsidian:'#0d0c0b',alabaster:'#f5f1e8',minimal:'#f7f7f8',pastel:'#f9f3f8',cyberpunk:'#090814',retro:'#efe6cf',highcontrast:'#000000'};
+  meta.setAttribute('content',bgMap[th]||'#0d0c0b');
+ }
+}
+
+async function loadCustomMedia(){
+ if(typeof idbGetFile!=='function')return;
+ try{
+  if(S.hasBg){
+   const r=await idbGetFile('__bg_media__');
+   if(r?.blob){if(customBgUrl)URL.revokeObjectURL(customBgUrl);customBgUrl=URL.createObjectURL(r.blob)}
+  }
+  if(S.hasAvatar){
+   const r=await idbGetFile('__avatar_media__');
+   if(r?.blob){if(customAvatarUrl)URL.revokeObjectURL(customAvatarUrl);customAvatarUrl=URL.createObjectURL(r.blob)}
+  }
+  applyAppearance();
+  if(customAvatarUrl)draw();
+ }catch(e){}
+}
+
+async function handleMediaUpload(slot,file){
+ if(!file)return;
+ const okType=/^image\/(png|jpeg|webp|gif)$/i.test(file.type)||/\.(png|jpe?g|webp|gif)$/i.test(file.name);
+ if(!okType){toast('Choose a PNG, JPG, WebP, or GIF file.');return}
+ const maxMB=slot==='bg'?8:4;
+ if(file.size>maxMB*1024*1024){toast(`File too large — max ${maxMB} MB for ${slot==='bg'?'backgrounds':'avatars'}.`,{ms:4500});return}
+ const key=slot==='bg'?'__bg_media__':'__avatar_media__';
+ try{
+  await idbPutFile(key,{blob:file,name:file.name,type:file.type,size:file.size});
+  const url=URL.createObjectURL(file);
+  if(slot==='bg'){
+   if(customBgUrl)URL.revokeObjectURL(customBgUrl);
+   customBgUrl=url;S.hasBg=true;if(S.bgOpacity==null)S.bgOpacity=28;
+   const prev=document.getElementById('bg-preview');
+   if(prev){prev.style.backgroundImage=`url("${url}")`;prev.textContent=''}
+  }else{
+   if(customAvatarUrl)URL.revokeObjectURL(customAvatarUrl);
+   customAvatarUrl=url;S.hasAvatar=true;
+   const prev=document.getElementById('av-preview');
+   if(prev){prev.style.backgroundImage=`url("${url}")`;prev.textContent=''}
+  }
+  save();applyAppearance();draw();
+  toast(slot==='bg'?'Custom background updated':'Custom avatar updated');
+ }catch(e){toast('Could not store image in browser storage.');}
+}
+
 function draw(){
  const fresh=tab!=lastTab;
  const prevFocus=fresh?null:focusKeyOf(document.activeElement);
@@ -119,9 +198,7 @@ function draw(){
  lastTab=tab;
  app.dataset.tab=tab;
  app.classList.toggle('enter',fresh);
- document.body.classList.toggle('light',!!S.light);
- document.body.classList.toggle('calm',!!S.calm);
- document.body.dataset.accent=S.accent||'champagne';
+ applyAppearance();
  const activeNav=GROUP[tab]||tab;
  app.innerHTML=`<div class="row top app-topbar"><div class="brand-row"><span class="brand-mark">Bloom</span><span class="brand-sep"></span><span id="sync">${esc(status)}</span></div><div class="row" style="gap:6px;flex:0 0 auto;margin:0"><button type="button" data-a="open-backup" aria-label="Settings and backup">Settings</button><button type="button" data-a="theme" aria-label="Switch to ${S.light?'dark':'light'} theme">${S.light?'Dark':'Light'}</button></div></div>`
   +(saved?'':'<div class="top-banner" role="alert">Storage is blocked in this browser, so changes won’t be kept after closing this tab. Export a JSON backup from Settings to keep a copy.</div>')
@@ -132,8 +209,9 @@ function draw(){
   :'M12 3v2m0 14v2m9-9h-2M5 12H3m15.36-6.36l-1.41 1.41M7.05 16.95l-1.41 1.41m12.72 0l-1.41-1.41M7.05 7.05L5.64 5.64M12 8a4 4 0 100 8 4 4 0 000-8z';
  const isSynced=/synced/i.test(status);
  const isSyncErr=/not synced|error|retry/i.test(status);
+ const brandBadge=customAvatarUrl?`<img src="${customAvatarUrl}" alt="" class="nav-avatar">`:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/></svg>`;
  nav.innerHTML=
-  `<button type="button" class="nav-brand" data-a="tab" data-i="Home" aria-label="Bloom Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/></svg><span>Bloom</span></button>`
+  `<button type="button" class="nav-brand" data-a="tab" data-i="Home" aria-label="Bloom Home">${brandBadge}<span>Bloom</span></button>`
   +`<div class="nav-main">${['Home','Today','Tree','Plan','Life'].map(t=>`<button type="button" class="${t==activeNav?'on':''}" ${t==activeNav?'aria-current="page"':''} data-a="tab" data-i="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[t]}"/></svg>${t}</button>`).join('')}</div>`
   +`<div class="nav-utils">`
   +`<button type="button" data-a="theme" aria-label="Switch to ${S.light?'dark':'light'} theme" title="Switch to ${S.light?'dark':'light'} theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${themeIcon}"/></svg>${S.light?'Dark':'Light'}</button>`
@@ -207,7 +285,13 @@ document.addEventListener('click',e=>{
  const a=b.dataset.a,i=b.dataset.i,v=b.dataset.v;
  if(a=='tab'){tab=i==='Plan'?planSub:i==='Life'?lifeSub:i;scrollTo(0,0)}
  else if(a=='subtab'){tab=i;if(GROUP[i]==='Plan')planSub=i;if(GROUP[i]==='Life')lifeSub=i;scrollTo(0,0)}
- else if(a=='theme'){S.light=!S.light;const mb=document.querySelector('#modal-root [data-a="theme"]');if(mb)mb.textContent=S.light?'Dark':'Light'}
+ else if(a=='theme'){S.theme=S.light?'obsidian':'alabaster';S.light=!S.light;applyAppearance()}
+ else if(a=='set-theme'){
+  S.theme=i==='light'?'alabaster':'obsidian';
+  applyAppearance();
+  b.closest('.seg-toggle')?.querySelectorAll('button').forEach(btn=>{const on=btn.dataset.i===i;btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',String(on))});
+  save();return;
+ }
  else if(a=='day'){off=+i?off+ +i:0}
  else if(a=='open'){off=Math.round((new Date(i+'T00:00')-new Date().setHours(0,0,0,0))/864e5);tab='Today';scrollTo(0,0)}
  else if(a=='wk'){wo+=+i}
@@ -267,9 +351,12 @@ document.addEventListener('click',e=>{
   const doDel=()=>{
    if(rTimer&&(rTimer.id===bid||(!rTimer.id&&rTimer.title===item.t))){rTimer=null;saveRTimer()}
    if(editBookId===bid)editBookId='';
-   if(item.hasFile&&typeof idbDelFile==='function')idbDelFile(bid);
    S.library.splice(idx,1);save();draw();
-   toast('Book removed',{label:'Undo',onAction:()=>{S.library.splice(idx,0,item);save();draw()}});
+   toast('Book removed',{
+    label:'Undo',
+    onAction:()=>{S.library.splice(idx,0,item);save();draw()},
+    onExpire:()=>{if(item.hasFile&&typeof idbDelFile==='function')idbDelFile(bid)}
+   });
   };
   if((item.note&&item.note.trim())||(item.quotes&&item.quotes.length)||(item.journal&&item.journal.length)||(item.words&&item.words.length)){
    openModal({title:'Remove book?',bodyHTML:`<p><b>${esc(item.t)}</b> includes saved notes, quotes, or vocabulary.</p>`,confirmText:'Remove',onConfirm:doDel});
@@ -289,21 +376,47 @@ document.addEventListener('click',e=>{
  else if(a=='edit'){edit=!edit;if(!edit)editHabit=-1;draw();return}
  else if(a=='bfav'){const bk=(S.library||[])[+i];if(bk){bk.fav=!bk.fav;bk.upd=Date.now();toast(bk.fav?'Added to Favorites':'Removed from Favorites')}}
  else if(a=='bunlock'){
-  const p=prompt('Enter your Reading Library PIN:');
-  if(p===S.libraryPin){rUnlocked=true;draw();toast('Library unlocked')}
-  else if(p!=null)toast('Incorrect PIN');
+  openModal({
+   title:'Unlock Reading Library',
+   bodyHTML:`<label class="settings-row"><span>Enter PIN</span><input type="password" id="pin-in" inputmode="numeric" autocomplete="off" placeholder="••••" style="width:140px"></label>`,
+   confirmText:'Unlock',
+   onConfirm:()=>{
+    const p=document.getElementById('pin-in')?.value||'';
+    if(p===S.libraryPin){rUnlocked=true;draw();toast('Library unlocked')}
+    else toast('Incorrect PIN');
+   }
+  });
+  setTimeout(()=>document.getElementById('pin-in')?.focus?.(),40);
   return;
  }
+ else if(a=='block-now'){rUnlocked=false;draw();toast('Library locked');return}
  else if(a=='bpin'){
   const cur=S.libraryPin||'';
   if(cur){
-   const check=prompt('Enter current PIN to remove lock:');
-   if(check===cur){delete S.libraryPin;save();draw();toast('PIN lock removed')}
-   else if(check!=null)toast('Incorrect PIN');
+   openModal({
+    title:'Remove library PIN',
+    bodyHTML:`<p style="margin-top:0;font-size:13px">Enter your current PIN to turn off the lock.</p><label class="settings-row"><span>Current PIN</span><input type="password" id="pin-cur" inputmode="numeric" autocomplete="off" placeholder="••••" style="width:140px"></label>`,
+    confirmText:'Remove PIN',
+    onConfirm:()=>{
+     if((document.getElementById('pin-cur')?.value||'')===cur){delete S.libraryPin;rUnlocked=true;save();draw();toast('PIN lock removed')}
+     else toast('Incorrect PIN');
+    }
+   });
+   setTimeout(()=>document.getElementById('pin-cur')?.focus?.(),40);
   }else{
-   const pin=prompt('Set a 4-digit privacy PIN for your Reading Library:');
-   if(pin&&pin.trim().length>=4){S.libraryPin=pin.trim();save();draw();toast('Library PIN enabled')}
-   else if(pin!=null)toast('PIN must be at least 4 characters');
+   openModal({
+    title:'Set library PIN',
+    bodyHTML:`<p style="margin-top:0;font-size:13px">A local privacy screen for your shelf (not encryption; excluded from JSON backups).</p><label class="settings-row"><span>New PIN (4+ chars)</span><input type="password" id="pin-new" inputmode="numeric" autocomplete="off" placeholder="••••" style="width:140px"></label><label class="settings-row" style="margin-top:8px"><span>Confirm PIN</span><input type="password" id="pin-cfm" inputmode="numeric" autocomplete="off" placeholder="••••" style="width:140px"></label>`,
+    confirmText:'Enable PIN',
+    onConfirm:()=>{
+     const p1=(document.getElementById('pin-new')?.value||'').trim();
+     const p2=(document.getElementById('pin-cfm')?.value||'').trim();
+     if(p1.length<4){toast('PIN must be at least 4 characters');return}
+     if(p1!==p2){toast('PINs do not match');return}
+     S.libraryPin=p1;rUnlocked=true;save();draw();toast('Library PIN enabled');
+    }
+   });
+   setTimeout(()=>document.getElementById('pin-new')?.focus?.(),40);
   }
   return;
  }
@@ -378,6 +491,7 @@ document.addEventListener('click',e=>{
    stopRTimerFor(bk);
   }else{
    rTimer={id:bid,title:bk.t,start:Date.now()};saveRTimer();draw();
+   if(typeof syncReaderTimerBtn==='function')syncReaderTimerBtn();
    toast('Reading timer started');
   }
   return;
@@ -415,10 +529,39 @@ document.addEventListener('click',e=>{
  else if(a=='go-badges'){tab='Badges';lifeSub='Badges';scrollTo(0,0);draw();return}
  else if(a=='go-review'){tab='Review';planSub='Review';scrollTo(0,0);draw();return}
  else if(a=='accent'){
-  S.accent=i;
-  document.body.dataset.accent=i;
+  S.accent=i;delete S.customAccent;
+  applyAppearance();
   b.closest('.accent-swatches')?.querySelectorAll('.accent-swatch').forEach(sw=>{const on=sw.dataset.i===i;sw.classList.toggle('on',on);sw.setAttribute('aria-pressed',String(on))});
   save();return;
+ }
+ else if(a=='bg-upload'){document.getElementById('bgfile')?.click();return}
+ else if(a=='bg-clear'){
+  if(customBgUrl){URL.revokeObjectURL(customBgUrl);customBgUrl=''}
+  delete S.hasBg;if(typeof idbDelFile==='function')idbDelFile('__bg_media__');
+  const prev=document.getElementById('bg-preview');if(prev){prev.style.backgroundImage='';prev.textContent='No background image/GIF'}
+  save();applyAppearance();toast('Background removed');return;
+ }
+ else if(a=='av-upload'){document.getElementById('avfile')?.click();return}
+ else if(a=='av-clear'){
+  if(customAvatarUrl){URL.revokeObjectURL(customAvatarUrl);customAvatarUrl=''}
+  delete S.hasAvatar;if(typeof idbDelFile==='function')idbDelFile('__avatar_media__');
+  const prev=document.getElementById('av-preview');if(prev){prev.style.backgroundImage='';prev.textContent='✦'}
+  save();applyAppearance();draw();toast('Avatar removed');return;
+ }
+ else if(a=='reset-custom'){
+  openModal({
+   title:'Reset customization to defaults?',
+   bodyHTML:'<p style="margin-top:0">Resets theme, font, text size, accent color, background style, animations, and uploaded images/GIFs. Your habits, journal, and books stay untouched.</p>',
+   confirmText:'Reset defaults',
+   onConfirm:()=>{
+    ['theme','light','font','textSize','accent','customAccent','bgStyle','bgFit','bgOpacity','bgBlur','hasBg','hasAvatar','calm'].forEach(k=>delete S[k]);
+    if(customBgUrl){URL.revokeObjectURL(customBgUrl);customBgUrl=''}
+    if(customAvatarUrl){URL.revokeObjectURL(customAvatarUrl);customAvatarUrl=''}
+    if(typeof idbDelFile==='function'){idbDelFile('__bg_media__');idbDelFile('__avatar_media__')}
+    save();applyAppearance();draw();toast('Customization reset to defaults');
+   }
+  });
+  return;
  }
  else if(a=='install-app'){
   if(!deferredInstallPrompt){toast('Use your browser menu to install Bloom.');return}
@@ -427,16 +570,37 @@ document.addEventListener('click',e=>{
   return;
  }
  else if(a=='open-backup'){
+  const th=S.theme||(S.light?'alabaster':'obsidian');
   const acc=S.accent||'champagne';
+  const curFont=S.font||'editorial';
+  const curSize=S.textSize||'md';
+  const curBgStyle=S.bgStyle||'gradient';
   const curCurr=S.currency||'₱';
   const accents=[['champagne','Champagne','#c9a96e'],['sage','Sage','#8ca389'],['terracotta','Terracotta','#c48673'],['slate','Slate','#8fa4b8']];
+  const themes=[['obsidian','Obsidian (Dark)'],['alabaster','Alabaster (Light)'],['minimal','Minimal'],['pastel','Pastel'],['cyberpunk','Neon / Cyberpunk'],['retro','Retro'],['highcontrast','High Contrast']];
+  const fonts=[['editorial','Editorial (Default)'],['sans','Modern Sans'],['serif','Classic Serif'],['mono','Monospace'],['playful','Playful / Display']];
   openModal({
-   title:'Settings & backup',
+   title:'Settings & customization',
    bodyHTML:`<div class="settings-group" style="margin-top:0;padding-top:0;border-top:0">
-    <h3>Appearance</h3>
-    <div class="settings-row"><span>Theme</span><button type="button" data-a="theme">${S.light?'Dark':'Light'}</button></div>
-    <div class="settings-row"><span>Accent color</span><div class="accent-swatches" role="group" aria-label="Accent color">${accents.map(([k,lbl,hex])=>`<button type="button" class="accent-swatch ${acc===k?'on':''}" style="--sw:${hex}" data-a="accent" data-i="${k}" aria-label="${lbl}" aria-pressed="${acc===k}" title="${lbl}"></button>`).join('')}</div></div>
+    <h3>Theme &amp; Typography</h3>
+    <label class="settings-row"><span>Theme</span><select data-ctheme>${themes.map(([k,l])=>`<option value="${k}" ${th===k?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label class="settings-row"><span>Font style</span><select data-cfont>${fonts.map(([k,l])=>`<option value="${k}" ${curFont===k?'selected':''}>${l}</option>`).join('')}</select></label>
+    <div class="settings-row"><span>Text size</span><div class="seg-toggle" role="group" aria-label="Text size">${[['sm','Small'],['md','Medium'],['lg','Large']].map(([k,l])=>`<button type="button" class="${curSize===k?'on':''}" data-a="tsize" data-i="${k}" aria-pressed="${curSize===k}">${l}</button>`).join('')}</div></div>
+    <div class="settings-row"><span>Accent color</span><div class="accent-swatches" role="group" aria-label="Accent color">${accents.map(([k,lbl,hex])=>`<button type="button" class="accent-swatch ${!S.customAccent&&acc===k?'on':''}" style="--sw:${hex}" data-a="accent" data-i="${k}" aria-label="${lbl}" aria-pressed="${!S.customAccent&&acc===k}" title="${lbl}"></button>`).join('')}<input type="color" class="color-pick" value="${esc(S.customAccent||'#c9a96e')}" data-caccent aria-label="Custom accent color" title="Custom accent color"></div></div>
+    <label class="settings-row"><span>Background style</span><select data-bgstyle><option value="gradient" ${curBgStyle==='gradient'?'selected':''}>Soft gradient</option><option value="solid" ${curBgStyle==='solid'?'selected':''}>Solid</option><option value="pattern" ${curBgStyle==='pattern'?'selected':''}>Subtle dots</option></select></label>
     <label class="settings-row"><span>Reduce motion</span><input type="checkbox" data-calm ${S.calm?'checked':''}></label>
+   </div>
+   <div class="settings-group">
+    <h3>Custom Images &amp; GIFs</h3>
+    <div id="bg-preview" class="media-preview" style="${customBgUrl?`background-image:url(&quot;${customBgUrl}&quot;)`:''}">${customBgUrl?'':'No background image/GIF'}</div>
+    <div class="row" style="margin:0;gap:6px"><button type="button" data-a="bg-upload">${S.hasBg?'Replace background':'Upload background (PNG/JPG/WebP/GIF)'}</button>${S.hasBg?'<button type="button" data-a="bg-clear">Remove</button>':''}</div>
+    <label class="settings-row"><span>Fit</span><select data-bgfit><option value="cover" ${(S.bgFit||'cover')==='cover'?'selected':''}>Cover</option><option value="contain" ${S.bgFit==='contain'?'selected':''}>Contain</option></select></label>
+    <label class="settings-row"><span>Opacity</span><input type="range" min="10" max="100" value="${S.bgOpacity==null?28:S.bgOpacity}" data-bgop style="width:120px"></label>
+    <label class="settings-row"><span>Blur</span><input type="range" min="0" max="16" value="${S.bgBlur||0}" data-bgblur style="width:120px"></label>
+    <div class="settings-row" style="margin-top:4px">
+     <div id="av-preview" class="media-preview avatar" style="${customAvatarUrl?`background-image:url(&quot;${customAvatarUrl}&quot;)`:''}">${customAvatarUrl?'':'✦'}</div>
+     <div class="row" style="margin:0;gap:6px"><button type="button" data-a="av-upload">${S.hasAvatar?'Replace avatar':'Upload avatar / GIF'}</button>${S.hasAvatar?'<button type="button" data-a="av-clear">Remove</button>':''}</div>
+    </div>
    </div>
    <div class="settings-group">
     <h3>Daily defaults</h3>
@@ -449,7 +613,8 @@ document.addEventListener('click',e=>{
     <h3>Backup &amp; local sync</h3>
     <p style="margin:0;font-size:13px">Status: <b>${esc(status)}</b>.</p>
     <div class="modal-stats" style="margin:2px 0"><div class="modal-stat"><b>${S.habits.length}</b><small>Habits</small></div><div class="modal-stat"><b>${Object.keys(S.days||{}).length}</b><small>Days logged</small></div><div class="modal-stat"><b>${(S.goals||[]).length}</b><small>Goals</small></div><div class="modal-stat"><b>${(S.library||[]).length+(S.budget||[]).length}</b><small>Books &amp; ledger</small></div></div>
-    <div class="backup-bar"><button type="button" class="on" data-a="export">Export JSON</button><button type="button" data-a="import">Import JSON</button>${deferredInstallPrompt?'<button type="button" data-a="install-app">Install app</button>':''}</div>
+    <div class="backup-bar"><button type="button" class="on" data-a="export">Export JSON</button><button type="button" data-a="import">Import JSON</button>${deferredInstallPrompt?'<button type="button" data-a="install-app">Install app</button>':''}<button type="button" class="danger-btn" data-a="reset-custom">Reset defaults</button></div>
+    ${!deferredInstallPrompt?'<p style="margin:6px 0 0;font-size:12px;color:var(--dim)">To install as an app: use your browser’s <b>Install</b> menu (on iOS Safari: <b>Share → Add to Home Screen</b>).</p>':''}
    </div>
    <details class="guide-fold"><summary>Guide &amp; shortcuts</summary><ul><li><b>Gentle Day:</b> Caps your daily habit target at 3 and protects active streaks on low-energy days.</li><li><b>14-day rhythm:</b> The Living Tree canopy reflects your rolling 14-day habit momentum plus today’s rituals, so it never resets bare every morning.</li><li><b>Keyboard shortcuts:</b> Focus a ⠿ grip and use Arrow keys to reorder; focus a Stats chart and use ArrowLeft/ArrowRight (or Home/End) to inspect days; press Esc to close modals or inline edits.</li></ul></details>`,
    confirmText:'Done',
@@ -458,7 +623,12 @@ document.addEventListener('click',e=>{
   });
   return;
  }
- else if(a=='export'){const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),el=document.createElement('a');el.href=u;el.download='bloom-backup-'+iso(new Date())+'.json';el.click();URL.revokeObjectURL(u);toast('Backup exported');return}
+ else if(a=='tsize'){
+  S.textSize=i;applyAppearance();
+  b.closest('.seg-toggle')?.querySelectorAll('button').forEach(btn=>{const on=btn.dataset.i===i;btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',String(on))});
+  save();return;
+ }
+ else if(a=='export'){const copy={...S};delete copy.libraryPin;const blob=new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),el=document.createElement('a');el.href=u;el.download='bloom-backup-'+iso(new Date())+'.json';el.click();URL.revokeObjectURL(u);toast('Backup exported');return}
  else if(a=='import'){document.getElementById('impfile')?.click();return}
  save();draw();
 });
@@ -525,7 +695,13 @@ document.addEventListener('change',e=>{
  if(t.hasAttribute('data-rsort')){rSort=t.value;draw();return}
  if(t.hasAttribute('data-btype')){syncBudgetCats(t.closest('form'),t.value);return}
  if(t.hasAttribute('data-gmode')){const ex=t.closest('form')?.querySelector('.goal-mode-extra');if(ex)ex.hidden=t.value!='number';return}
- if(t.hasAttribute('data-calm')){S.calm=t.checked;save();draw();return}
+ if(t.hasAttribute('data-calm')){S.calm=t.checked;save();applyAppearance();return}
+ if(t.hasAttribute('data-ctheme')){S.theme=t.value;save();applyAppearance();return}
+ if(t.hasAttribute('data-cfont')){S.font=t.value;save();applyAppearance();return}
+ if(t.hasAttribute('data-bgstyle')){S.bgStyle=t.value;save();applyAppearance();return}
+ if(t.hasAttribute('data-bgfit')){S.bgFit=t.value;save();applyAppearance();return}
+ if(t.id=='bgfile'){const f=t.files[0];t.value='';if(f)handleMediaUpload('bg',f);return}
+ if(t.id=='avfile'){const f=t.files[0];t.value='';if(f)handleMediaUpload('av',f);return}
  if(t.hasAttribute('data-goal')){S.goal=Math.max(1,Math.min(30,Math.round(+t.value)||8));save();draw();return}
  if(d.area){S.areas[d.area]=+t.value;save();draw();return}
  if(d.step){const [i,j]=d.step.split(':'),g=S.goals[i];g.steps[j].d=t.checked;g.p=pc(g);save();draw();return}
@@ -558,7 +734,8 @@ document.addEventListener('change',e=>{
      confirmText:'Replace all data',
      onConfirm:()=>{
       snapshotBeforeImport();
-      Object.assign(S,inc);
+      for(const k of VALID_KEYS)delete S[k];
+      Object.assign(S,{habits:[],days:{},tasks:[],areas:{Body:5,Mind:5,Work:5,Money:5,Love:5,Family:5,Fun:5,Growth:5},word:''},inc);
       save();draw();
       toast('Backup imported',{label:'Undo import',ms:7000,onAction:()=>{if(restorePreImport())toast('Previous data restored')}});
      }
@@ -577,6 +754,9 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
  const t=e.target;
  if(t.id=='rsearch'){rQuery=t.value;const body=document.getElementById('read-shelf-body');if(body)body.innerHTML=renderShelfBody();else draw();return}
+ if(t.hasAttribute('data-caccent')){S.customAccent=t.value;applyAppearance();save();return}
+ if(t.hasAttribute('data-bgop')){S.bgOpacity=+t.value;applyAppearance();save();return}
+ if(t.hasAttribute('data-bgblur')){S.bgBlur=+t.value;applyAppearance();save();return}
  if(t.id=='word'){S.word=t.value;save()}
  if(t.id=='aff'){S.aff=t.value;save()}
  if(t.dataset.s){S[t.dataset.s]=t.value;save()}
@@ -645,3 +825,4 @@ addEventListener('focus',rollover);
 window.Bloom = { S, save, keep, draw, redraw, patchTree, tree, today, cal, stats, readView, budgetView, year, reviewView, badgesView, home, validateImportData, renameHabit };
 connect();
 draw();
+loadCustomMedia();

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Bloom — Personal Ritual &amp; Life Journal</title>
 <meta name="description" content="A refined habit garden and life journal. Cultivate daily rituals, track water, mood, sleep, goals, and calendar with serene editorial elegance.">
-<meta name="claude:search" content="A habit tracker where each habit grows a flower as you keep it up. Tick habits, count water, rate your mood and life areas, plan tasks and see your week and year. Includes a calendar with drag and drop and syncs between devices.">
+<meta name="claude:search" content="A habit tracker where each habit grows a flower as you keep it up. Tick habits, count water, rate your mood and life areas, plan tasks and see your week and year. Includes a calendar with drag and drop and offline local storage.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d0c0b'/%3E%3Cpath d='M16 5l3 8 8 3-8 3-3 8-3-8-8-3 8-3z' fill='%23c9a96e'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="styles/layout.css">
 </head>
 <body>
+<div id="custom-bg" aria-hidden="true"></div>
 <div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 <main id="app"></main>
 <nav id="nav" aria-label="Primary navigation"></nav>
@@ -28,6 +29,8 @@
 <div id="reader-root" hidden></div>
 <input type="file" id="impfile" accept="application/json,.json" hidden>
 <input type="file" id="bookfile" accept=".pdf,.epub,.txt,.md,.html,.htm,.fb2,.cbz,application/pdf,application/epub+zip,text/plain,text/markdown,text/html" multiple hidden>
+<input type="file" id="bgfile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+<input type="file" id="avfile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 <script defer src="js/utils.js"></script>
 <script defer src="js/state.js"></script>
 <script defer src="js/tree.js"></script>

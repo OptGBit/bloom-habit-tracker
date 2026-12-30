@@ -75,7 +75,7 @@ function parseTags(str){
 }
 
 /* ── Safe Import Validation & Rollback Snapshot (F2) ───────────── */
-const VALID_KEYS=['habits','days','tasks','events','goals','library','budget','areas','word','aff','vision','reset','goal','money','books','board','bookGoal','currency','budgetLimit','reviews','light','accent','calm','readerPrefs','libraryPin','readingLog'];
+const VALID_KEYS=['habits','days','tasks','events','goals','library','budget','areas','word','aff','vision','reset','goal','money','books','board','bookGoal','currency','budgetLimit','reviews','light','theme','font','textSize','accent','customAccent','bgStyle','bgFit','bgOpacity','bgBlur','hasBg','hasAvatar','calm','readerPrefs','libraryPin','readingLog'];
 function validateImportData(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return {ok:false,error:'Expected a JSON object exported from Bloom.'};
  const hasKnown=VALID_KEYS.some(k=>k in raw);

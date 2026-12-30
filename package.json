@@ -1,6 +1,6 @@
 {
   "name": "bloom-habit-tracker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bloom — Personal Ritual & Life Journal (local-first habit tracker and PDF/EPUB reader)",
   "main": "electron/main.js",
   "private": true,

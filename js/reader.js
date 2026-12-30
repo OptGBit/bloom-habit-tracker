@@ -1,7 +1,8 @@
-/* ── Bloom Reader: local IndexedDB multi-format reader (Moon+ style) */
+/* ── Bloom Reader: calm local IndexedDB multi-format & PDF.js reader */
 
-let readerState = null; // { idx, bid, type, url, book, ch, saveT, title, scrollT, restT, hlColor, pdfZoom, pdfTheme, urls }
+let readerState = null; // { idx, bid, type, book, pdfDoc, pdfPage, pdfLayout, pdfZoomMode, pdfZoom, pdfObs, pdfVisObs, ch, saveT, hlColor, title }
 let pendingAttachIdx = -1;
+let readerReturnFocus = null;
 
 const READER_THEMES = [
   ['obsidian', 'Obsidian'],
@@ -138,16 +139,19 @@ function joinEpubPath(baseDir, rel) {
 
 function sanitizeChapterHTML(raw) {
   const doc = new DOMParser().parseFromString(raw, 'text/html');
-  doc.querySelectorAll('script,style,iframe,object,embed,link,meta,base').forEach(el => el.remove());
+  doc.querySelectorAll('script,style,iframe,object,embed,link,meta,base,svg,math,form,template,img,image').forEach(el => el.remove());
   doc.querySelectorAll('*').forEach(el => {
     for (const attr of [...el.attributes]) {
       const n = attr.name.toLowerCase();
-      if (n.startsWith('on') || ((n === 'href' || n === 'src') && /^\s*javascript:/i.test(attr.value))) {
+      if (
+        n.startsWith('on') ||
+        n === 'srcdoc' || n === 'formaction' || n === 'action' || n === 'xlink:href' ||
+        ((n === 'href' || n === 'src') && /^\s*(javascript|data|vbscript):/i.test(attr.value))
+      ) {
         el.removeAttribute(attr.name);
       }
     }
   });
-  doc.querySelectorAll('img,image').forEach(el => el.remove());
   const h = doc.querySelector('h1,h2,h3');
   return { title: h ? h.textContent.trim().slice(0, 80) : '', html: doc.body ? doc.body.innerHTML : '' };
 }
@@ -329,7 +333,7 @@ async function handleBookFilesSelected(fileList) {
   }
 }
 
-/* ── Reader Prefs & Dynamic Transforms ─────────────────────────── */
+/* ── Reader Prefs, Focus Trap, Timer Sync & TTS ────────────────── */
 function readerPrefs() {
   const p = S.readerPrefs = S.readerPrefs || {};
   return {
@@ -338,17 +342,13 @@ function readerPrefs() {
     size: Math.max(14, Math.min(32, +p.size || 19)),
     line: Math.max(1.4, Math.min(2.2, +p.line || 1.75)),
     para: Math.max(0.4, Math.min(2, +p.para || 1)),
-    width: Math.max(520, Math.min(1020, +p.width || 680)),
+    width: Math.max(520, Math.min(920, +p.width || 680)),
     align: p.align === 'justify' ? 'justify' : 'left',
-    indent: !!p.indent,
-    dual: !!p.dual,
-    eink: !!p.eink,
     blue: Math.max(0, Math.min(60, +p.blue || 0)),
     ruler: p.ruler || 'off',
     tap: p.tap !== false,
-    restMin: +p.restMin || 0,
-    scrollMode: p.scrollMode || 'off',
-    scrollSpeed: Math.max(0.5, Math.min(5, +p.scrollSpeed || 1.5))
+    pdfLayout: p.pdfLayout || 'single',
+    pdfZoomMode: p.pdfZoomMode || 'fit-w'
   };
 }
 
@@ -358,14 +358,10 @@ function applyReaderPrefs(root) {
     serif: 'var(--serif)',
     sans: 'var(--sans)',
     georgia: 'Georgia,serif',
-    mono: 'ui-monospace,SFMono-Regular,Menlo,monospace',
-    custom: '"BloomCustomFont",var(--serif)'
+    mono: 'ui-monospace,SFMono-Regular,Menlo,monospace'
   };
   root.dataset.rtheme = pr.theme;
   root.dataset.ruler = pr.ruler;
-  root.classList.toggle('r-dual', pr.dual);
-  root.classList.toggle('r-eink', pr.eink);
-  root.classList.toggle('r-indent', pr.indent);
   root.style.setProperty('--r-font', fonts[pr.font] || 'var(--serif)');
   root.style.setProperty('--r-size', pr.size + 'px');
   root.style.setProperty('--r-line', String(pr.line));
@@ -375,40 +371,42 @@ function applyReaderPrefs(root) {
   root.style.setProperty('--r-blue', (pr.blue / 100 * 0.48).toFixed(2));
 }
 
-function applyNameReplacements(html, rules) {
-  if (!rules || !rules.length) return html;
-  let out = html;
-  for (const r of rules) {
-    if (!r.from) continue;
-    const re = new RegExp(`(?<!<[^>]*)${r.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g');
-    out = out.replace(re, r.to || '');
+function syncReaderTimerBtn() {
+  const btn = document.querySelector('#reader-root [data-a="rtimer"]');
+  if (!btn || !readerState) return;
+  const bk = (S.library || [])[readerState.idx];
+  const isTiming = !!(rTimer && bk && (rTimer.id === readerState.bid || (!rTimer.id && rTimer.title === bk.t)));
+  btn.classList.toggle('running', isTiming);
+  if (isTiming) {
+    btn.setAttribute('data-rtimer-display', '');
+    btn.textContent = 'Stop · ' + rTimerText();
+  } else {
+    btn.removeAttribute('data-rtimer-display');
+    btn.textContent = '▶ Read';
   }
-  return out;
 }
 
-function stopAutoScroll() {
-  if (readerState?.scrollT) { clearInterval(readerState.scrollT); readerState.scrollT = 0; }
-}
-function startAutoScroll() {
-  stopAutoScroll();
-  if (!readerState) return;
-  const pr = readerPrefs();
-  if (pr.scrollMode === 'off') return;
-  const sc = document.getElementById('reader-scroll');
-  if (!sc) return;
-  const ms = pr.scrollMode === 'pixel' ? 30 : pr.scrollMode === 'line' ? Math.max(250, Math.round(1400 / pr.scrollSpeed)) : Math.max(1200, Math.round(5500 / pr.scrollSpeed));
-  const step = () => {
-    if (pr.scrollMode === 'pixel') sc.scrollTop += pr.scrollSpeed * 0.9;
-    else if (pr.scrollMode === 'line') sc.scrollTop += pr.size * pr.line;
-    else sc.scrollTop += Math.round(sc.clientHeight * 0.85);
-    if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) stopAutoScroll();
-  };
-  readerState.scrollT = setInterval(step, ms);
+function bindReaderFocusTrap(root) {
+  const ov = root.querySelector('.reader-overlay');
+  ov?.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const f = [...ov.querySelectorAll('button,summary,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  document.getElementById('reader-close')?.focus();
 }
 
-function stopTTS() { try { window.speechSynthesis?.cancel(); } catch (e) {} }
+function stopTTS() {
+  try { window.speechSynthesis?.cancel(); } catch (e) {}
+  const btn = document.getElementById('reader-tts');
+  if (btn) btn.setAttribute('aria-pressed', 'false');
+}
 async function toggleTTS() {
   if (!window.speechSynthesis) { toast('Speech synthesis unavailable in this browser.'); return; }
+  const btn = document.getElementById('reader-tts');
   if (speechSynthesis.speaking) { stopTTS(); toast('Read aloud stopped'); return; }
   let text = '';
   if (readerState?.type === 'pdf' && readerState.pdfDoc) {
@@ -422,8 +420,10 @@ async function toggleTTS() {
   }
   if (!text) { toast('No selectable text found on this page.'); return; }
   const u = new SpeechSynthesisUtterance(text.slice(0, 12000));
-  u.rate = Math.max(0.7, Math.min(1.8, +(S.readerPrefs?.ttsRate || 1)));
+  u.onend = () => btn?.setAttribute('aria-pressed', 'false');
+  u.onerror = () => btn?.setAttribute('aria-pressed', 'false');
   speechSynthesis.speak(u);
+  btn?.setAttribute('aria-pressed', 'true');
   toast('Reading aloud…');
 }
 
@@ -438,27 +438,24 @@ function updateMiniStatus() {
 }
 
 function saveReaderBookmark() {
-  if (!readerState) return;
+  if (!readerState || readerState.type === 'pdf') return;
   const bk = (S.library || [])[readerState.idx];
   if (!bk) return;
-  if (readerState.type !== 'pdf') {
-    const body = document.getElementById('reader-scroll');
-    const maxScroll = body ? Math.max(1, body.scrollHeight - body.clientHeight) : 1;
-    const scrollPct = body ? Math.round((body.scrollTop / maxScroll) * 100) : 0;
-    bk.bookmark = { ch: readerState.ch, scrollPct };
-    const totalCh = readerState.book?.chapters?.length || 1;
-    bk.tot = bk.tot || totalCh;
-    const estPct = Math.min(100, Math.round(((readerState.ch + scrollPct / 100) / totalCh) * 100));
-    bk.p = Math.max(+bk.p || 0, Math.round((estPct / 100) * bk.tot));
-    bk.upd = Date.now();
-    keep();
-  }
+  const body = document.getElementById('reader-scroll');
+  const maxScroll = body ? Math.max(1, body.scrollHeight - body.clientHeight) : 1;
+  const scrollPct = body ? Math.round((body.scrollTop / maxScroll) * 100) : 0;
+  bk.bookmark = { ch: readerState.ch, scrollPct };
+  const totalCh = readerState.book?.chapters?.length || 1;
+  bk.tot = bk.tot || totalCh;
+  const estPct = Math.min(100, Math.round(((readerState.ch + scrollPct / 100) / totalCh) * 100));
+  bk.p = Math.max(+bk.p || 0, Math.round((estPct / 100) * bk.tot));
+  bk.upd = Date.now();
+  keep();
 }
 
 async function renderBookChapter(chIdx, scrollPct = 0) {
-  if (!readerState || !readerState.book) return;
+  if (!readerState?.book) return;
   const book = readerState.book;
-  const bk = (S.library || [])[readerState.idx];
   const i = Math.max(0, Math.min(book.chapters.length - 1, chIdx));
   readerState.ch = i;
   const paper = document.getElementById('reader-paper');
@@ -468,11 +465,7 @@ async function renderBookChapter(chIdx, scrollPct = 0) {
   if (paper) paper.innerHTML = '<p class="empty-state">Loading…</p>';
   const c = await book.loadChapter(i);
   if (!paper || !c) return;
-  const pr = readerPrefs();
-  let html = c.html;
-  if (pr.indent && !book.isComic) html = html.replace(/<p>\s+/g, '<p>');
-  html = applyNameReplacements(html, bk?.replacements);
-  paper.innerHTML = html;
+  paper.innerHTML = c.html;
   if (sel) {
     sel.value = String(i);
     const opt = sel.querySelector(`option[value="${i}"]`);
@@ -494,19 +487,75 @@ async function renderBookChapter(chIdx, scrollPct = 0) {
 
 function closeReader() {
   saveReaderBookmark();
-  stopAutoScroll();
   stopTTS();
   if (readerState?.saveT) clearTimeout(readerState.saveT);
-  if (readerState?.restT) clearInterval(readerState.restT);
   if (readerState?.pdfObs) { try { readerState.pdfObs.disconnect(); } catch (e) {} }
+  if (readerState?.pdfVisObs) { try { readerState.pdfVisObs.disconnect(); } catch (e) {} }
   if (readerState?.pdfDoc) { try { readerState.pdfDoc.destroy(); } catch (e) {} }
-  if (readerState?.url) { try { URL.revokeObjectURL(readerState.url); } catch (e) {} }
   if (readerState?.book?.urls) readerState.book.urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
   readerState = null;
   const root = document.getElementById('reader-root');
   if (root) { root.hidden = true; root.innerHTML = ''; }
-  setBgInert(false);
+  setBgInert();
   draw();
+  if (readerReturnFocus && typeof readerReturnFocus.focus === 'function') {
+    try { readerReturnFocus.focus({ preventScroll: true }); } catch (e) {}
+  }
+  readerReturnFocus = null;
+}
+
+/* ── Shared Simplified Aa Popover HTML ─────────────────────────── */
+function readerAaHTML(isPdf, pr) {
+  const common = `
+    <label class="settings-row"><span>Theme</span><select data-rp-sel="theme">${READER_THEMES.map(([k, l]) => `<option value="${k}" ${pr.theme === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="settings-row"><span>Highlight</span><div class="accent-swatches" role="group" aria-label="Highlight color">${HL_COLORS.map(([hex, lbl], i) => `<button type="button" class="accent-swatch ${i === 0 ? 'on' : ''}" style="--sw:${hex};width:24px;height:24px" data-hlc="${hex}" aria-label="${lbl}" aria-pressed="${i === 0}" title="${lbl}"></button>`).join('')}</div></div>
+    <label class="settings-row"><span>Warm tint</span><input type="range" min="0" max="60" value="${pr.blue}" data-rp-rng="blue" style="width:110px"></label>
+    <label class="settings-row"><span>Reading ruler</span><select data-rp-sel="ruler">${RULER_STYLES.map(([k, l]) => `<option value="${k}" ${pr.ruler === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  if (isPdf) {
+    return `${common}
+      <div class="settings-row"><span>Zoom</span><div class="pdf-zoom-grp"><button type="button" id="pdf-zout" aria-label="Zoom out">−</button><button type="button" id="pdf-fitw">Fit W</button><button type="button" id="pdf-fitp">Fit P</button><button type="button" id="pdf-zin" aria-label="Zoom in">+</button></div></div>
+      <label class="settings-row"><span>Layout</span><select id="pdf-layout"><option value="single" ${pr.pdfLayout === 'single' ? 'selected' : ''}>Single page</option><option value="dual" ${pr.pdfLayout === 'dual' ? 'selected' : ''}>Dual page</option><option value="scroll" ${pr.pdfLayout === 'scroll' ? 'selected' : ''}>Continuous scroll</option></select></label>`;
+  }
+  return `${common}
+    <label class="settings-row"><span>Font</span><select data-rp-sel="font"><option value="serif" ${pr.font === 'serif' ? 'selected' : ''}>Serif</option><option value="sans" ${pr.font === 'sans' ? 'selected' : ''}>Sans</option><option value="georgia" ${pr.font === 'georgia' ? 'selected' : ''}>Georgia</option><option value="mono" ${pr.font === 'mono' ? 'selected' : ''}>Mono</option></select></label>
+    <div class="settings-row"><span>Size</span><div class="row" style="margin:0;gap:6px"><button type="button" data-rp="size:-1" aria-label="Smaller text">A−</button><button type="button" data-rp="size:1" aria-label="Larger text">A+</button></div></div>
+    <div class="settings-row"><span>Spacing</span><div class="row" style="margin:0;gap:4px"><button type="button" data-rp="line:1.5">Tight</button><button type="button" data-rp="line:1.8">Norm</button><button type="button" data-rp="line:2.1">Airy</button></div></div>
+    <label class="settings-row"><span>Justify text</span><input type="checkbox" data-rp-chk="align" ${pr.align === 'justify' ? 'checked' : ''}></label>`;
+}
+
+function bindCommonAaControls(root) {
+  root.querySelectorAll('[data-hlc]').forEach(sw => sw.addEventListener('click', () => {
+    readerState.hlColor = sw.dataset.hlc;
+    root.querySelectorAll('[data-hlc]').forEach(x => {
+      const on = x === sw;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-pressed', String(on));
+    });
+  }));
+  root.querySelectorAll('[data-rp]').forEach(btn => btn.addEventListener('click', () => {
+    const [k, v] = btn.dataset.rp.split(':');
+    S.readerPrefs = S.readerPrefs || {};
+    const cur = readerPrefs();
+    if (k === 'size') S.readerPrefs.size = Math.max(14, Math.min(32, cur.size + +v));
+    else S.readerPrefs[k] = +v;
+    applyReaderPrefs(root); save();
+  }));
+  root.querySelectorAll('[data-rp-sel]').forEach(sel => sel.addEventListener('change', () => {
+    S.readerPrefs = S.readerPrefs || {};
+    S.readerPrefs[sel.dataset.rpSel] = sel.value;
+    applyReaderPrefs(root); save();
+  }));
+  root.querySelectorAll('[data-rp-rng]').forEach(rng => rng.addEventListener('input', () => {
+    S.readerPrefs = S.readerPrefs || {};
+    S.readerPrefs[rng.dataset.rpRng] = +rng.value;
+    applyReaderPrefs(root); save();
+  }));
+  root.querySelectorAll('[data-rp-chk]').forEach(chk => chk.addEventListener('change', () => {
+    const k = chk.dataset.rpChk;
+    S.readerPrefs = S.readerPrefs || {};
+    S.readerPrefs[k] = k === 'align' ? (chk.checked ? 'justify' : 'left') : chk.checked;
+    applyReaderPrefs(root); save();
+  }));
 }
 
 /* ── Custom PDF.js Canvas + Text Layer Viewer (Zero iframe) ────── */
@@ -555,7 +604,6 @@ async function paintPdfPage(pageNum, hostEl, scale) {
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
   }
 
-  // Custom selectable text layer overlaid on the canvas
   try {
     const tc = await page.getTextContent();
     const layer = document.createElement('div');
@@ -593,8 +641,6 @@ function updatePdfChrome(pageNum) {
   const step = readerState.pdfLayout === 'dual' ? 2 : 1;
   if (prevBtn) prevBtn.disabled = pageNum <= 1;
   if (nextBtn) nextBtn.disabled = pageNum + step > total;
-  const zLbl = document.getElementById('pdf-zoom-lbl');
-  if (zLbl) zLbl.textContent = readerState.pdfZoomMode === 'fit-w' ? 'Fit W' : readerState.pdfZoomMode === 'fit-p' ? 'Fit P' : Math.round(readerState.pdfZoom * 100) + '%';
   const bk = (S.library || [])[readerState.idx];
   if (bk) {
     bk.tot = total;
@@ -613,6 +659,8 @@ async function renderPdfView(targetPage) {
   const wrap = document.getElementById('reader-pdf-wrap');
   if (!stage || !wrap) return;
   if (readerState.pdfObs) { try { readerState.pdfObs.disconnect(); } catch (e) {} readerState.pdfObs = null; }
+  if (readerState.pdfVisObs) { try { readerState.pdfVisObs.disconnect(); } catch (e) {} readerState.pdfVisObs = null; }
+
   const mode = readerState.pdfLayout || 'single';
   const pNum = Math.max(1, Math.min(doc.numPages, targetPage || readerState.pdfPage || 1));
   readerState.pdfPage = pNum;
@@ -636,23 +684,29 @@ async function renderPdfView(targetPage) {
       stage.appendChild(box);
       wraps.push(box);
     }
+    // Preload observer (700px ahead/behind) paints canvases without logging unread pages
     const obs = new IntersectionObserver(entries => {
       for (const ent of entries) {
         const pg = +ent.target.dataset.page;
-        if (ent.isIntersecting) {
-          paintPdfPage(pg, ent.target, scale);
-          if (readerState) {
-            readerState.pdfPage = pg;
-            updatePdfChrome(pg);
-          }
-        } else if (Math.abs(pg - (readerState?.pdfPage || 1)) > 4) {
+        if (ent.isIntersecting) paintPdfPage(pg, ent.target, scale);
+        else if (Math.abs(pg - (readerState?.pdfPage || 1)) > 4) {
           ent.target.innerHTML = '';
           delete ent.target.dataset.rendered;
         }
       }
     }, { root: wrap, rootMargin: '700px 0px' });
+    // Separate visible-page observer (threshold 0.5) accurately tracks current page
+    const visObs = new IntersectionObserver(entries => {
+      for (const ent of entries) {
+        if (ent.isIntersecting && readerState) {
+          const pg = +ent.target.dataset.page;
+          if (pg !== readerState.pdfPage) { readerState.pdfPage = pg; updatePdfChrome(pg); }
+        }
+      }
+    }, { root: wrap, threshold: 0.5 });
     readerState.pdfObs = obs;
-    wraps.forEach(w => obs.observe(w));
+    readerState.pdfVisObs = visObs;
+    wraps.forEach(w => { obs.observe(w); visObs.observe(w); });
     wraps[pNum - 1]?.scrollIntoView?.({ block: 'start' });
     await paintPdfPage(pNum, wraps[pNum - 1], scale);
     updatePdfChrome(pNum);
@@ -675,19 +729,14 @@ async function openPdfReader(idx, bk, bid, rec, root, timerBtn) {
   if (!ensurePdfJs()) { toast('PDF.js engine failed to load from vendor/pdfjs/.', { ms: 5000 }); return; }
   let pdfDoc;
   try {
-    const data = new Uint8Array(await rec.blob.arrayBuffer());
-    pdfDoc = await pdfjsLib.getDocument({ data }).promise;
-  } catch (e) {
-    toast('Could not parse PDF: ' + (e.message || 'invalid file'), { ms: 5000 });
-    return;
-  }
+    pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(await rec.blob.arrayBuffer()) }).promise;
+  } catch (e) { toast('Could not parse PDF: ' + (e.message || 'invalid file'), { ms: 5000 }); return; }
   const startPage = Math.max(1, Math.min(pdfDoc.numPages, +(bk.bookmark?.page || bk.p || 1)));
   const pr = readerPrefs();
   readerState = {
     idx, bid, type: 'pdf', pdfDoc, pdfPage: startPage,
-    pdfLayout: pr.pdfLayout || 'single',
-    pdfZoomMode: pr.pdfZoomMode || 'fit-w',
-    pdfZoom: 1, pdfObs: null, hlColor: HL_COLORS[0][0], title: bk.t, restT: 0
+    pdfLayout: pr.pdfLayout, pdfZoomMode: pr.pdfZoomMode,
+    pdfZoom: 1, pdfObs: null, pdfVisObs: null, hlColor: HL_COLORS[0][0], title: bk.t
   };
   applyReaderPrefs(root);
   root.innerHTML = `<div class="reader-overlay" role="dialog" aria-modal="true" aria-label="Reading ${esc(bk.t)}">
@@ -698,21 +747,9 @@ async function openPdfReader(idx, bk, bid, rec, root, timerBtn) {
       <div class="reader-title"><b>${esc(bk.t)}</b><small id="reader-prog"></small></div>
       <div class="reader-tools">
         ${timerBtn}
-        <button type="button" id="reader-tts" title="Read current page aloud">🔊</button>
+        <button type="button" id="reader-tts" aria-label="Read aloud" aria-pressed="false" title="Read current page aloud">🔊</button>
         <button type="button" id="reader-hl" title="Save selected text to Quote Vault">Highlight</button>
-        <div class="pdf-zoom-grp">
-          <button type="button" id="pdf-zout" aria-label="Zoom out">−</button>
-          <button type="button" id="pdf-fitw" title="Fit Width">Fit W</button>
-          <button type="button" id="pdf-fitp" title="Fit Page">Fit P</button>
-          <button type="button" id="pdf-zin" aria-label="Zoom in">+</button>
-          <small id="pdf-zoom-lbl" class="reader-mini-stat"></small>
-        </div>
-        <select id="pdf-layout" aria-label="PDF layout mode" style="min-height:32px">
-          <option value="single" ${readerState.pdfLayout === 'single' ? 'selected' : ''}>Single</option>
-          <option value="dual" ${readerState.pdfLayout === 'dual' ? 'selected' : ''}>Dual</option>
-          <option value="scroll" ${readerState.pdfLayout === 'scroll' ? 'selected' : ''}>Scroll</option>
-        </select>
-        <select id="pdf-theme-sel" aria-label="PDF theme" style="min-height:32px">${READER_THEMES.map(([k, l]) => `<option value="${k}" ${pr.theme === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <details class="reader-aa"><summary aria-label="Reader settings">Aa</summary><div class="reader-aa-menu">${readerAaHTML(true, pr)}</div></details>
       </div>
     </div>
     <div class="reader-pdf-wrap" id="reader-pdf-wrap"><div class="pdf-stage" id="pdf-stage"></div></div>
@@ -723,12 +760,11 @@ async function openPdfReader(idx, bk, bid, rec, root, timerBtn) {
     </div>
   </div>`;
   root.hidden = false;
-  setBgInert(true);
+  setBgInert();
+  bindReaderFocusTrap(root);
+  bindCommonAaControls(root);
 
-  const stepPage = delta => {
-    const step = readerState.pdfLayout === 'dual' ? 2 : 1;
-    renderPdfView(readerState.pdfPage + delta * step);
-  };
+  const stepPage = delta => renderPdfView(readerState.pdfPage + delta * (readerState.pdfLayout === 'dual' ? 2 : 1));
   document.getElementById('reader-close')?.addEventListener('click', closeReader);
   document.getElementById('pdf-prev')?.addEventListener('click', () => stepPage(-1));
   document.getElementById('pdf-next')?.addEventListener('click', () => stepPage(1));
@@ -743,7 +779,6 @@ async function openPdfReader(idx, bk, bid, rec, root, timerBtn) {
   document.getElementById('reader-pdf-go')?.addEventListener('click', () => {
     const pg = Math.max(1, Math.min(pdfDoc.numPages, Math.round(+document.getElementById('reader-pdf-page')?.value || 1)));
     renderPdfView(pg);
-    toast(`Page ${pg}`);
   });
   document.getElementById('pdf-zin')?.addEventListener('click', () => { readerState.pdfZoomMode = 'custom'; readerState.pdfZoom = Math.min(3, readerState.pdfZoom + 0.2); renderPdfView(readerState.pdfPage); });
   document.getElementById('pdf-zout')?.addEventListener('click', () => { readerState.pdfZoomMode = 'custom'; readerState.pdfZoom = Math.max(0.4, readerState.pdfZoom - 0.2); renderPdfView(readerState.pdfPage); });
@@ -754,11 +789,9 @@ async function openPdfReader(idx, bk, bid, rec, root, timerBtn) {
     S.readerPrefs = { ...(S.readerPrefs || {}), pdfLayout: e.target.value };
     save(); renderPdfView(readerState.pdfPage);
   });
-  document.getElementById('pdf-theme-sel')?.addEventListener('change', e => {
-    S.readerPrefs = { ...(S.readerPrefs || {}), theme: e.target.value };
-    applyReaderPrefs(root); save();
-  });
   const wrapEl = document.getElementById('reader-pdf-wrap');
+  const ruler = document.getElementById('reader-ruler');
+  wrapEl?.addEventListener('pointermove', e => { if (ruler && readerPrefs().ruler !== 'off') ruler.style.setProperty('--ruler-y', e.clientY + 'px'); });
   wrapEl?.addEventListener('click', e => {
     if (!readerPrefs().tap || readerState.pdfLayout === 'scroll' || String(window.getSelection?.() || '').trim()) return;
     const x = e.clientX / window.innerWidth;
@@ -778,12 +811,12 @@ async function openReader(idx) {
   if (!rec || !rec.blob) { toast('File not found in browser storage. Attach it via ⋯.'); return; }
   const root = document.getElementById('reader-root');
   if (!root) return;
+  readerReturnFocus = document.activeElement;
   if (readerState) closeReader();
 
   const type = rec.type || bk.fileType || detectBookType(rec.name || '', rec.blob.type) || 'txt';
   const isTiming = rTimer && (rTimer.id === bid || (!rTimer.id && rTimer.title === bk.t));
   const timerBtn = `<button type="button" class="read-timer-btn ${isTiming ? 'running' : ''}" data-a="rtimer" data-i="${idx}" ${isTiming ? 'data-rtimer-display' : ''}>${isTiming ? 'Stop · ' + rTimerText() : '▶ Read'}</button>`;
-  const pr = readerPrefs();
 
   if (type === 'pdf') {
     await openPdfReader(idx, bk, bid, rec, root, timerBtn);
@@ -803,7 +836,8 @@ async function openReader(idx) {
 
   const startCh = Math.max(0, Math.min(book.chapters.length - 1, +(bk.bookmark?.ch || 0)));
   const startScroll = +(bk.bookmark?.scrollPct || 0);
-  readerState = { idx, bid, type, url: null, book, ch: startCh, saveT: 0, scrollT: 0, restT: 0, hlColor: HL_COLORS[0][0], title: bk.t };
+  const pr = readerPrefs();
+  readerState = { idx, bid, type, book, ch: startCh, saveT: 0, hlColor: HL_COLORS[0][0], title: bk.t };
   applyReaderPrefs(root);
 
   root.innerHTML = `<div class="reader-overlay" role="dialog" aria-modal="true" aria-label="Reading ${esc(bk.t)}">
@@ -814,32 +848,9 @@ async function openReader(idx) {
       <div class="reader-title"><b>${esc(bk.t)}</b><small id="reader-prog"></small></div>
       <div class="reader-tools">
         ${timerBtn}
-        ${book.isComic ? '' : `<button type="button" id="reader-tts" title="Read aloud">🔊</button>`}
+        ${book.isComic ? '' : `<button type="button" id="reader-tts" aria-label="Read aloud" aria-pressed="false" title="Read aloud">🔊</button>`}
         ${book.isComic ? '' : `<button type="button" id="reader-hl" title="Save selected text to Quote Vault">Highlight</button>`}
-        <details class="reader-aa">
-          <summary aria-label="Reader settings">Aa</summary>
-          <div class="reader-aa-menu">
-            <div class="settings-row"><span>Highlight</span><div class="accent-swatches">${HL_COLORS.map(([hex, lbl], i) => `<button type="button" class="accent-swatch ${i === 0 ? 'on' : ''}" style="--sw:${hex};width:22px;height:22px" data-hlc="${hex}" aria-label="${lbl}" title="${lbl}"></button>`).join('')}</div></div>
-            <div class="settings-row"><span>Theme</span><select data-rp-sel="theme">${READER_THEMES.map(([k, l]) => `<option value="${k}" ${pr.theme === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-            <div class="settings-row"><span>Font</span><select data-rp-sel="font"><option value="serif" ${pr.font === 'serif' ? 'selected' : ''}>Serif</option><option value="sans" ${pr.font === 'sans' ? 'selected' : ''}>Sans</option><option value="georgia" ${pr.font === 'georgia' ? 'selected' : ''}>Georgia</option><option value="mono" ${pr.font === 'mono' ? 'selected' : ''}>Mono</option><option value="custom" ${pr.font === 'custom' ? 'selected' : ''}>Custom font</option></select></div>
-            <div class="settings-row"><span>Sideload font</span><button type="button" id="reader-font-btn">Load .ttf/.otf</button><input type="file" id="reader-font-file" accept=".ttf,.otf,.woff2" hidden></div>
-            <div class="settings-row"><span>Size</span><div class="row" style="margin:0;gap:4px"><button type="button" data-rp="size:-1">A−</button><button type="button" data-rp="size:1">A+</button></div></div>
-            <div class="settings-row"><span>Spacing</span><div class="row" style="margin:0;gap:4px"><button type="button" data-rp="line:1.5">Tight</button><button type="button" data-rp="line:1.8">Norm</button><button type="button" data-rp="line:2.1">Airy</button></div></div>
-            <div class="settings-row"><span>Width</span><div class="row" style="margin:0;gap:4px"><button type="button" data-rp="width:580">Nar</button><button type="button" data-rp="width:700">Mid</button><button type="button" data-rp="width:940">Wide</button></div></div>
-            <div class="settings-row"><span>Blue filter</span><input type="range" min="0" max="60" value="${pr.blue}" data-rp-rng="blue" style="width:110px"></div>
-            <div class="settings-row"><span>Reading ruler</span><select data-rp-sel="ruler">${RULER_STYLES.map(([k, l]) => `<option value="${k}" ${pr.ruler === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-            <div class="settings-row"><span>Auto-scroll</span><select data-rp-sel="scrollMode"><option value="off" ${pr.scrollMode === 'off' ? 'selected' : ''}>Off</option><option value="pixel" ${pr.scrollMode === 'pixel' ? 'selected' : ''}>Smooth</option><option value="line" ${pr.scrollMode === 'line' ? 'selected' : ''}>Line</option><option value="page" ${pr.scrollMode === 'page' ? 'selected' : ''}>Page</option></select></div>
-            <div class="settings-row"><span>Scroll speed</span><input type="range" min="0.5" max="5" step="0.5" value="${pr.scrollSpeed}" data-rp-rng="scrollSpeed" style="width:110px"></div>
-            <label class="settings-row"><span>Justify text</span><input type="checkbox" data-rp-chk="align" ${pr.align === 'justify' ? 'checked' : ''}></label>
-            <label class="settings-row"><span>Indent paragraphs</span><input type="checkbox" data-rp-chk="indent" ${pr.indent ? 'checked' : ''}></label>
-            <label class="settings-row"><span>Dual-page landscape</span><input type="checkbox" data-rp-chk="dual" ${pr.dual ? 'checked' : ''}></label>
-            <label class="settings-row"><span>E-Ink (no motion)</span><input type="checkbox" data-rp-chk="eink" ${pr.eink ? 'checked' : ''}></label>
-            <label class="settings-row"><span>Tap edges to turn</span><input type="checkbox" data-rp-chk="tap" ${pr.tap ? 'checked' : ''}></label>
-            <div class="settings-row"><span>Find in chapter</span><div class="row" style="margin:0;gap:4px"><input type="search" id="reader-find" placeholder="Search…" style="width:105px;min-height:30px"><button type="button" id="reader-find-btn">Go</button></div></div>
-            <div class="settings-row"><span>Name replace</span><button type="button" id="reader-repl-btn">Edit (${(bk.replacements || []).length})</button></div>
-            <div class="settings-row"><span>Eye-rest</span><select data-rp-sel="restMin"><option value="0" ${pr.restMin == 0 ? 'selected' : ''}>Off</option><option value="20" ${pr.restMin == 20 ? 'selected' : ''}>20 min</option><option value="30" ${pr.restMin == 30 ? 'selected' : ''}>30 min</option><option value="45" ${pr.restMin == 45 ? 'selected' : ''}>45 min</option></select></div>
-          </div>
-        </details>
+        <details class="reader-aa"><summary aria-label="Reader settings">Aa</summary><div class="reader-aa-menu">${readerAaHTML(false, pr)}</div></details>
       </div>
     </div>
     <div class="reader-body" id="reader-scroll"><article class="reader-paper" id="reader-paper"></article></div>
@@ -851,7 +862,9 @@ async function openReader(idx) {
     </div>
   </div>`;
   root.hidden = false;
-  setBgInert(true);
+  setBgInert();
+  bindReaderFocusTrap(root);
+  bindCommonAaControls(root);
 
   document.getElementById('reader-close')?.addEventListener('click', closeReader);
   document.getElementById('reader-prev')?.addEventListener('click', () => renderBookChapter(readerState.ch - 1, 0));
@@ -865,29 +878,6 @@ async function openReader(idx) {
     bk.upd = Date.now(); save(); window.getSelection?.()?.removeAllRanges?.();
     toast('Saved highlight to Quote Vault');
   });
-  document.getElementById('reader-find-btn')?.addEventListener('click', () => {
-    const q = document.getElementById('reader-find')?.value.trim();
-    if (!q || !window.find) { if (!q) toast('Enter text to find.'); return; }
-    if (!window.find(q, false, false, true)) toast('Not found in this chapter.');
-  });
-  document.getElementById('reader-repl-btn')?.addEventListener('click', () => {
-    const curStr = (bk.replacements || []).map(r => `${r.from}=${r.to}`).join('\n');
-    const next = prompt('Name replacements (one per line, old=new):', curStr);
-    if (next == null) return;
-    bk.replacements = next.split('\n').map(l => { const [f, ...t] = l.split('='); return { from: (f || '').trim(), to: t.join('=').trim() }; }).filter(r => r.from);
-    save(); renderBookChapter(readerState.ch, 0);
-    toast(`Saved ${bk.replacements.length} replacement rule(s)`);
-  });
-  document.getElementById('reader-font-btn')?.addEventListener('click', () => document.getElementById('reader-font-file')?.click());
-  document.getElementById('reader-font-file')?.addEventListener('change', async e => {
-    const f = e.target.files?.[0]; if (!f) return;
-    try {
-      const ff = new FontFace('BloomCustomFont', await f.arrayBuffer());
-      await ff.load(); document.fonts.add(ff);
-      S.readerPrefs = S.readerPrefs || {}; S.readerPrefs.font = 'custom';
-      applyReaderPrefs(root); save(); toast(`Loaded font “${f.name}”`);
-    } catch (err) { toast('Could not load font file.'); }
-  });
 
   const sc = document.getElementById('reader-scroll');
   const ruler = document.getElementById('reader-ruler');
@@ -896,9 +886,7 @@ async function openReader(idx) {
     if (readerState.saveT) clearTimeout(readerState.saveT);
     readerState.saveT = setTimeout(saveReaderBookmark, 300);
   });
-  sc?.addEventListener('pointermove', e => {
-    if (ruler && readerPrefs().ruler !== 'off') ruler.style.setProperty('--ruler-y', e.clientY + 'px');
-  });
+  sc?.addEventListener('pointermove', e => { if (ruler && readerPrefs().ruler !== 'off') ruler.style.setProperty('--ruler-y', e.clientY + 'px'); });
   sc?.addEventListener('click', e => {
     if (!readerPrefs().tap || String(window.getSelection?.() || '').trim()) return;
     const x = e.clientX / window.innerWidth;
@@ -906,48 +894,9 @@ async function openReader(idx) {
     else if (x > 0.78) renderBookChapter(readerState.ch + 1, 0);
   });
 
-  root.querySelectorAll('[data-hlc]').forEach(sw => sw.addEventListener('click', () => {
-    readerState.hlColor = sw.dataset.hlc;
-    root.querySelectorAll('[data-hlc]').forEach(x => x.classList.toggle('on', x === sw));
-  }));
-  root.querySelectorAll('[data-rp]').forEach(btn => btn.addEventListener('click', () => {
-    const [k, v] = btn.dataset.rp.split(':');
-    S.readerPrefs = S.readerPrefs || {};
-    const cur = readerPrefs();
-    if (k === 'size') S.readerPrefs.size = Math.max(14, Math.min(32, cur.size + +v));
-    else S.readerPrefs[k] = +v;
-    applyReaderPrefs(root); save();
-  }));
-  root.querySelectorAll('[data-rp-sel]').forEach(sel => sel.addEventListener('change', () => {
-    const k = sel.dataset.rpSel;
-    S.readerPrefs = S.readerPrefs || {};
-    S.readerPrefs[k] = k === 'restMin' ? +sel.value : sel.value;
-    applyReaderPrefs(root); save();
-    if (k === 'scrollMode') startAutoScroll();
-    if (k === 'restMin') {
-      if (readerState.restT) clearInterval(readerState.restT);
-      if (+sel.value > 0) readerState.restT = setInterval(() => toast('Eye-rest check: look 20 ft away for 20 seconds.', { ms: 6000 }), +sel.value * 60000);
-    }
-  }));
-  root.querySelectorAll('[data-rp-rng]').forEach(rng => rng.addEventListener('input', () => {
-    S.readerPrefs = S.readerPrefs || {};
-    S.readerPrefs[rng.dataset.rpRng] = +rng.value;
-    applyReaderPrefs(root); save();
-    if (rng.dataset.rpRng === 'scrollSpeed') startAutoScroll();
-  }));
-  root.querySelectorAll('[data-rp-chk]').forEach(chk => chk.addEventListener('change', () => {
-    const k = chk.dataset.rpChk;
-    S.readerPrefs = S.readerPrefs || {};
-    S.readerPrefs[k] = k === 'align' ? (chk.checked ? 'justify' : 'left') : chk.checked;
-    applyReaderPrefs(root); save();
-  }));
-
   await renderBookChapter(startCh, startScroll);
-  if (pr.scrollMode !== 'off') startAutoScroll();
-  if (pr.restMin > 0) readerState.restT = setInterval(() => toast('Eye-rest check: look 20 ft away for 20 seconds.', { ms: 6000 }), pr.restMin * 60000);
   if (bk.st !== 'Reading') { bk.st = 'Reading'; bk.upd = Date.now(); save(); }
 }
 
-// Back-compat alias for single-file callers
 const handleBookFileSelected = f => handleBookFilesSelected([f]);
-window.BloomReader = { openReader, closeReader, handleBookFilesSelected, handleBookFileSelected, idbDelFile };
+window.BloomReader = { openReader, closeReader, handleBookFilesSelected, handleBookFileSelected, idbDelFile, syncReaderTimerBtn };

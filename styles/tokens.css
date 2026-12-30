@@ -108,6 +108,80 @@ body[data-accent=slate]{--acc:#8fa4b8;--acc-hi:#afc1d2;--acc-deep:#566c82;--acc-
 body.light[data-accent=sage]{--acc:#486245;--acc-hi:#3d543b;--acc-deep:#324630;--acc-soft:rgba(72,98,69,.1);--acc-line:rgba(72,98,69,.32);--chart-stroke:#486245;--chart-fill:rgba(72,98,69,.2)}
 body.light[data-accent=terracotta]{--acc:#8c4b39;--acc-hi:#773f30;--acc-deep:#613226;--acc-soft:rgba(140,75,57,.1);--acc-line:rgba(140,75,57,.32);--chart-stroke:#8c4b39;--chart-fill:rgba(140,75,57,.2)}
 body.light[data-accent=slate]{--acc:#465c72;--acc-hi:#3a4d60;--acc-deep:#2d3d4c;--acc-soft:rgba(70,92,114,.1);--acc-line:rgba(70,92,114,.32);--chart-stroke:#465c72;--chart-fill:rgba(70,92,114,.2)}
+
+/* ── Additional Built-in Themes ────────────────────────────────── */
+body[data-theme=minimal]{
+  color-scheme:light;
+  --bg:#f7f7f8;--bg-elevated:#ffffff;--surface:rgba(255,255,255,.92);--surface-strong:#ffffff;--surface-inset:rgba(232,234,238,.6);
+  --ink:#141518;--ink-soft:#34373f;--dim:#5a5f6b;
+  --acc:#2b2f38;--acc-hi:#141518;--acc-deep:#141518;--acc-ink:#ffffff;--acc-soft:rgba(20,21,24,.07);--acc-line:rgba(20,21,24,.22);
+  --line:rgba(20,21,24,.1);--line-strong:rgba(20,21,24,.22);--hub-core:#ffffff;--hub-text:#141518;--hub-sub:#4b505c;
+  --toast-bg:#141518;--toast-ink:#ffffff;--g1:transparent;--g2:transparent;--g3:transparent;
+}
+body[data-theme=pastel]{
+  color-scheme:light;
+  --bg:#f9f3f8;--bg-elevated:#fffbfe;--surface:rgba(255,251,254,.9);--surface-strong:#fffbfe;--surface-inset:rgba(238,225,240,.55);
+  --ink:#2c2233;--ink-soft:#4a3c54;--dim:#6b5a76;
+  --acc:#8c5a8a;--acc-hi:#744673;--acc-deep:#5e355d;--acc-ink:#fffbfe;--acc-soft:rgba(140,90,138,.11);--acc-line:rgba(140,90,138,.32);
+  --line:rgba(116,70,115,.14);--line-strong:rgba(116,70,115,.28);--hub-core:#fffbfe;--hub-text:#2c2233;--hub-sub:#744673;
+  --toast-bg:#2c2233;--toast-ink:#f9f3f8;--g1:rgba(217,172,216,.24);--g2:rgba(176,208,230,.18);--g3:rgba(244,210,192,.18);
+}
+body[data-theme=cyberpunk]{
+  color-scheme:dark;
+  --bg:#090814;--bg-elevated:#111026;--surface:rgba(18,16,40,.86);--surface-strong:rgba(23,20,52,.96);--surface-inset:rgba(9,8,20,.68);
+  --ink:#eef4ff;--ink-soft:#c5d3f2;--dim:#8e9ec4;
+  --acc:#3ce6ff;--acc-hi:#7ff0ff;--acc-deep:#139eb8;--acc-ink:#07121a;--acc-soft:rgba(60,230,255,.14);--acc-line:rgba(60,230,255,.42);
+  --sage:#46e5a8;--terracotta:#ff5c93;--slate:#8ea8ff;
+  --line:rgba(60,230,255,.18);--line-strong:rgba(255,92,147,.36);--hub-core:#111026;--hub-text:#eef4ff;--hub-sub:#3ce6ff;
+  --toast-bg:#151232;--toast-ink:#eef4ff;--g1:rgba(60,230,255,.14);--g2:rgba(255,92,147,.12);--g3:rgba(124,77,255,.14);
+}
+body[data-theme=retro]{
+  color-scheme:light;
+  --bg:#efe6cf;--bg-elevated:#f7f0dc;--surface:rgba(248,242,224,.92);--surface-strong:#faf4e4;--surface-inset:rgba(220,206,174,.55);
+  --ink:#262116;--ink-soft:#433a27;--dim:#62563c;
+  --acc:#9e472a;--acc-hi:#823820;--acc-deep:#682b17;--acc-ink:#faf4e4;--acc-soft:rgba(158,71,42,.12);--acc-line:rgba(158,71,42,.35);
+  --sage:#4a6b48;--terracotta:#9e472a;--slate:#4a616e;
+  --line:rgba(70,56,30,.18);--line-strong:rgba(70,56,30,.34);--hub-core:#f7f0dc;--hub-text:#262116;--hub-sub:#823820;
+  --toast-bg:#262116;--toast-ink:#efe6cf;--g1:rgba(196,144,68,.16);--g2:rgba(158,71,42,.08);--g3:rgba(74,107,72,.1);
+}
+body[data-theme=highcontrast]{
+  color-scheme:dark;
+  --bg:#000000;--bg-elevated:#0a0a0a;--surface:#0c0c0c;--surface-strong:#121212;--surface-inset:#000000;
+  --ink:#ffffff;--ink-soft:#f0f0f0;--dim:#c8c8c8;
+  --acc:#ffd447;--acc-hi:#ffe484;--acc-deep:#cca014;--acc-ink:#000000;--acc-soft:rgba(255,212,71,.18);--acc-line:rgba(255,212,71,.7);
+  --sage:#6ef2a6;--terracotta:#ff7b7b;--slate:#7cc4ff;
+  --line:rgba(255,255,255,.35);--line-strong:rgba(255,255,255,.7);--hub-core:#000000;--hub-text:#ffffff;--hub-sub:#ffd447;
+  --toast-bg:#141414;--toast-ink:#ffffff;--g1:transparent;--g2:transparent;--g3:transparent;
+}
+
+/* ── Font Families & Text Size Presets ─────────────────────────── */
+body[data-font=sans]{--serif:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;--sans:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif}
+body[data-font=serif]{--serif:"Cormorant Garamond",Georgia,serif;--sans:Georgia,"Times New Roman",serif}
+body[data-font=mono]{--serif:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body[data-font=playful]{--serif:"Trebuchet MS","Segoe UI",system-ui,sans-serif;--sans:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+body[data-tsize=sm]{font-size:13.5px}
+body[data-tsize=lg]{font-size:16px}
+
+/* ── Background Styles & Custom Uploaded Image/GIF Layer ───────── */
+body[data-bgstyle=solid]::after{opacity:0}
+body[data-bgstyle=pattern]::after{
+  background:radial-gradient(circle at 1px 1px,var(--line-strong) 1px,transparent 0);
+  background-size:22px 22px;
+  opacity:.55;
+}
+#custom-bg{
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background-position:center;
+  background-repeat:no-repeat;
+  background-size:var(--cbg-fit,cover);
+  opacity:var(--cbg-op,0);
+  filter:blur(var(--cbg-blur,0px));
+  transform:scale(1.03);
+  transition:opacity .35s var(--ease),filter .3s var(--ease);
+}
 body.calm *,body.calm *::before,body.calm *::after{animation:none!important;transition:none!important}
 
 /* ── Reset & Atmospheric Canvas ────────────────────────────────── */
