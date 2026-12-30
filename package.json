@@ -7,7 +7,7 @@
   "scripts": {
     "prepare:web": "node scripts/prepare-web.js",
     "start:pc": "electron .",
-    "build:pc": "electron-builder --win",
+    "build:pc": "electron-builder --win --publish never",
     "sync:android": "node scripts/prepare-web.js && cap sync android",
     "open:android": "cap open android"
   },
