@@ -1,0 +1,202 @@
+:root{
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --serif:"Cormorant Garamond",Georgia,serif;
+  --sans:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+}
+
+/* ── Obsidian & Champagne (Default Dark) ───────────────────────── */
+body{
+  --bg:#0d0c0b;
+  --bg-elevated:#151311;
+  --surface:rgba(22,19,16,.84);
+  --surface-strong:rgba(28,24,20,.94);
+  --surface-inset:rgba(12,11,10,.55);
+  --ink:#f3ede2;
+  --ink-soft:#d5cbbd;
+  --dim:#968c7d;
+  --acc:#c9a96e;
+  --acc-hi:#e2c997;
+  --acc-deep:#8c6d38;
+  --acc-ink:#110f0c;
+  --acc-soft:rgba(201,169,110,.12);
+  --acc-line:rgba(201,169,110,.36);
+  --sage:#8ca389;
+  --terracotta:#b87a68;
+  --slate:#8c9dad;
+  --line:rgba(218,195,156,.13);
+  --line-strong:rgba(218,195,156,.26);
+  --shine:rgba(255,248,232,.055);
+  --shadow:0 20px 50px rgba(0,0,0,.48),0 2px 10px rgba(0,0,0,.28);
+  --shadow-sm:0 6px 20px rgba(0,0,0,.28);
+  --g1:rgba(140,109,56,.13);
+  --g2:rgba(105,74,56,.08);
+  --g3:rgba(82,68,52,.11);
+  --grain-op:.028;
+  --ring-bg:rgba(218,195,156,.11);
+  --water-top:#a8bcc8;
+  --water-bot:#4d6473;
+  --water-crest:#d5e2ea;
+  --chart-stroke:#c9a96e;
+  --chart-fill:rgba(201,169,110,.26);
+  --hub-core:#171411;
+  --hub-text:#f3ede2;
+  --hub-sub:#c9a96e;
+  --hub-sn:#181410;
+  --hub-ss:#4a3c2a;
+  --tree-bg:#0c0b09;
+  --toast-bg:#1c1915;
+  --toast-ink:#f3ede2;
+  --ghost-bg:#1f1b16;
+  --ghost-ink:#f3ede2;
+}
+
+/* ── Alabaster & Antique Brass (Light) ─────────────────────────── */
+body.light{
+  color-scheme:light;
+  --bg:#f5f1e8;
+  --bg-elevated:#fcfaf6;
+  --surface:rgba(252,250,245,.88);
+  --surface-strong:rgba(255,253,249,.96);
+  --surface-inset:rgba(235,228,215,.55);
+  --ink:#1b1712;
+  --ink-soft:#3d352c;
+  --dim:#5f5649;
+  --acc:#7d5e29;
+  --acc-hi:#85642e;
+  --acc-deep:#5e451d;
+  --acc-ink:#fcfaf6;
+  --acc-soft:rgba(140,107,50,.09);
+  --acc-line:rgba(140,107,50,.32);
+  --sage:#4f694d;
+  --terracotta:#8d5241;
+  --slate:#596b7d;
+  --line:rgba(110,88,58,.14);
+  --line-strong:rgba(110,88,58,.28);
+  --shine:rgba(255,255,255,.75);
+  --shadow:0 18px 44px rgba(48,36,18,.07),0 2px 8px rgba(48,36,18,.04);
+  --shadow-sm:0 4px 16px rgba(48,36,18,.06);
+  --g1:rgba(201,169,110,.16);
+  --g2:rgba(184,142,112,.09);
+  --g3:rgba(176,162,138,.12);
+  --grain-op:.022;
+  --ring-bg:rgba(110,88,58,.12);
+  --water-top:#9bb0bd;
+  --water-bot:#58707f;
+  --water-crest:#d0dde5;
+  --chart-stroke:#8c6b32;
+  --chart-fill:rgba(140,107,50,.22);
+  --hub-core:#fcfaf6;
+  --hub-text:#1b1712;
+  --hub-sub:#8c6b32;
+  --hub-sn:#1b1712;
+  --hub-ss:#524433;
+  --tree-bg:#110f0d;
+  --toast-bg:#1f1b16;
+  --toast-ink:#f5f1e8;
+  --ghost-bg:#fcfaf6;
+  --ghost-ink:#1b1712;
+}
+
+/* ── Optional Accent Palettes (Settings) ───────────────────────── */
+body[data-accent=sage]{--acc:#8ca389;--acc-hi:#abc0a8;--acc-deep:#5d745a;--acc-soft:rgba(140,163,137,.13);--acc-line:rgba(140,163,137,.38);--chart-stroke:#8ca389;--chart-fill:rgba(140,163,137,.24)}
+body[data-accent=terracotta]{--acc:#c48673;--acc-hi:#d9a494;--acc-deep:#8c5443;--acc-soft:rgba(196,134,115,.13);--acc-line:rgba(196,134,115,.38);--chart-stroke:#c48673;--chart-fill:rgba(196,134,115,.24)}
+body[data-accent=slate]{--acc:#8fa4b8;--acc-hi:#afc1d2;--acc-deep:#566c82;--acc-soft:rgba(143,164,184,.13);--acc-line:rgba(143,164,184,.38);--chart-stroke:#8fa4b8;--chart-fill:rgba(143,164,184,.24)}
+body.light[data-accent=sage]{--acc:#486245;--acc-hi:#3d543b;--acc-deep:#324630;--acc-soft:rgba(72,98,69,.1);--acc-line:rgba(72,98,69,.32);--chart-stroke:#486245;--chart-fill:rgba(72,98,69,.2)}
+body.light[data-accent=terracotta]{--acc:#8c4b39;--acc-hi:#773f30;--acc-deep:#613226;--acc-soft:rgba(140,75,57,.1);--acc-line:rgba(140,75,57,.32);--chart-stroke:#8c4b39;--chart-fill:rgba(140,75,57,.2)}
+body.light[data-accent=slate]{--acc:#465c72;--acc-hi:#3a4d60;--acc-deep:#2d3d4c;--acc-soft:rgba(70,92,114,.1);--acc-line:rgba(70,92,114,.32);--chart-stroke:#465c72;--chart-fill:rgba(70,92,114,.2)}
+body.calm *,body.calm *::before,body.calm *::after{animation:none!important;transition:none!important}
+
+/* ── Reset & Atmospheric Canvas ────────────────────────────────── */
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+*,*::before,*::after{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  background:var(--bg);
+  color:var(--ink);
+  font:400 14.5px/1.55 var(--sans);
+  letter-spacing:.005em;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  transition:background .35s var(--ease),color .35s var(--ease);
+}
+/* Warm ambient radial depth */
+body::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-2;
+  pointer-events:none;
+  background:
+    radial-gradient(65% 45% at 88% -6%,var(--g1),transparent 70%),
+    radial-gradient(55% 40% at 10% 35%,var(--g2),transparent 70%),
+    radial-gradient(75% 55% at 50% 108%,var(--g3),transparent 72%),
+    var(--bg);
+}
+/* Subtle tactile stone/linen film grain */
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  opacity:var(--grain-op);
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size:180px 180px;
+}
+
+
+/* ── Typography ────────────────────────────────────────────────── */
+h1,h2{
+  font-family:var(--serif);
+  font-weight:400;
+  margin:0;
+  color:var(--ink);
+}
+h1{
+  font-size:clamp(38px,5.2vw,58px);
+  line-height:1.03;
+  letter-spacing:-.02em;
+  margin-top:6px;
+}
+h1 i{
+  font-style:italic;
+  color:var(--acc);
+  font-weight:400;
+}
+h2{
+  font-size:22px;
+  line-height:1.2;
+  letter-spacing:-.005em;
+  margin-bottom:14px;
+  display:flex;
+  align-items:baseline;
+  gap:10px;
+}
+h2::after{
+  content:"";
+  flex:1;
+  height:1px;
+  background:linear-gradient(90deg,var(--line),transparent 85%);
+  align-self:center;
+}
+p{
+  margin:6px 0;
+  color:var(--dim);
+  font-weight:300;
+}
+small{
+  color:var(--dim);
+  font-size:11.5px;
+  letter-spacing:.02em;
+}
+b,strong{font-weight:500}
+svg{display:block;width:100%;height:auto}
+.read b,.tile b,.ring b,.cup b,.mini,.bars,.areas b,td,input[type=number],#clock{
+  font-variant-numeric:tabular-nums;
+}
+

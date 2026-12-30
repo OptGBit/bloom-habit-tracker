@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bloom — Personal Ritual &amp; Life Journal</title>
+<meta name="description" content="A refined habit garden and life journal. Cultivate daily rituals, track water, mood, sleep, goals, and calendar with serene editorial elegance.">
+<meta name="claude:search" content="A habit tracker where each habit grows a flower as you keep it up. Tick habits, count water, rate your mood and life areas, plan tasks and see your week and year. Includes a calendar with drag and drop and syncs between devices.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d0c0b'/%3E%3Cpath d='M16 5l3 8 8 3-8 3-3 8-3-8-8-3 8-3z' fill='%23c9a96e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/components.css">
+<link rel="stylesheet" href="styles/layout.css">
+</head>
+<body>
+<div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<main id="app"></main>
+<nav id="nav" aria-label="Primary navigation"></nav>
+<div id="modal-root" hidden></div>
+<div id="reader-root" hidden></div>
+<input type="file" id="impfile" accept="application/json,.json" hidden>
+<input type="file" id="bookfile" accept=".pdf,.epub,.txt,.md,.html,.htm,.fb2,.cbz,application/pdf,application/epub+zip,text/plain,text/markdown,text/html" multiple hidden>
+<script defer src="js/utils.js"></script>
+<script defer src="js/state.js"></script>
+<script defer src="js/tree.js"></script>
+<script defer src="js/views/today.js"></script>
+<script defer src="js/views/calendar.js"></script>
+<script defer src="js/views/stats.js"></script>
+<script defer src="js/views/extras.js"></script>
+<script defer src="vendor/pdfjs/pdf.min.js"></script>
+<script defer src="js/reader.js"></script>
+<script defer src="js/app.js"></script>
+</body>
+</html>
