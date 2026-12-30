@@ -4,6 +4,11 @@ let tab='Home';
 let planSub='Calendar',lifeSub='Read';
 let cat='All';
 let lastDay=iso(new Date());
+let deferredInstallPrompt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e});
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+ addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
 const GROUP={Calendar:'Plan',Year:'Plan',Review:'Plan',Read:'Life',Budget:'Life',Week:'Life',Badges:'Life'};
 const ICONS={Home:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 3v6M12 15v6M3 12h6M15 12h6',Today:'M3 11l9-8 9 8v10H3z',Tree:'M12 21v-9M12 14L7 9M12 12l5-5M7 9a2 2 0 100-4 2 2 0 000 4zm10-2a2 2 0 100-4 2 2 0 000 4z',Plan:'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',Life:'M2 6c2-1 6-1 10 1 4-2 8-2 10-1v13c-2-1-6-1-10 1-4-2-8-2-10-1V6zm10 1v13'};
 
@@ -415,6 +420,12 @@ document.addEventListener('click',e=>{
   b.closest('.accent-swatches')?.querySelectorAll('.accent-swatch').forEach(sw=>{const on=sw.dataset.i===i;sw.classList.toggle('on',on);sw.setAttribute('aria-pressed',String(on))});
   save();return;
  }
+ else if(a=='install-app'){
+  if(!deferredInstallPrompt){toast('Use your browser menu to install Bloom.');return}
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.finally(()=>{deferredInstallPrompt=null;closeModal()});
+  return;
+ }
  else if(a=='open-backup'){
   const acc=S.accent||'champagne';
   const curCurr=S.currency||'₱';
@@ -438,7 +449,7 @@ document.addEventListener('click',e=>{
     <h3>Backup &amp; local sync</h3>
     <p style="margin:0;font-size:13px">Status: <b>${esc(status)}</b>.</p>
     <div class="modal-stats" style="margin:2px 0"><div class="modal-stat"><b>${S.habits.length}</b><small>Habits</small></div><div class="modal-stat"><b>${Object.keys(S.days||{}).length}</b><small>Days logged</small></div><div class="modal-stat"><b>${(S.goals||[]).length}</b><small>Goals</small></div><div class="modal-stat"><b>${(S.library||[]).length+(S.budget||[]).length}</b><small>Books &amp; ledger</small></div></div>
-    <div class="backup-bar"><button type="button" class="on" data-a="export">Export JSON</button><button type="button" data-a="import">Import JSON</button></div>
+    <div class="backup-bar"><button type="button" class="on" data-a="export">Export JSON</button><button type="button" data-a="import">Import JSON</button>${deferredInstallPrompt?'<button type="button" data-a="install-app">Install app</button>':''}</div>
    </div>
    <details class="guide-fold"><summary>Guide &amp; shortcuts</summary><ul><li><b>Gentle Day:</b> Caps your daily habit target at 3 and protects active streaks on low-energy days.</li><li><b>14-day rhythm:</b> The Living Tree canopy reflects your rolling 14-day habit momentum plus today’s rituals, so it never resets bare every morning.</li><li><b>Keyboard shortcuts:</b> Focus a ⠿ grip and use Arrow keys to reorder; focus a Stats chart and use ArrowLeft/ArrowRight (or Home/End) to inspect days; press Esc to close modals or inline edits.</li></ul></details>`,
    confirmText:'Done',
