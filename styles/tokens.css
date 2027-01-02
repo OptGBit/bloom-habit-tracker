@@ -153,6 +153,24 @@ body[data-theme=highcontrast]{
   --line:rgba(255,255,255,.35);--line-strong:rgba(255,255,255,.7);--hub-core:#000000;--hub-text:#ffffff;--hub-sub:#ffd447;
   --toast-bg:#141414;--toast-ink:#ffffff;--g1:transparent;--g2:transparent;--g3:transparent;
 }
+body[data-theme=lavender]{
+  color-scheme:light;
+  --bg:#f5f2fa;--bg-elevated:#fdfcff;--surface:rgba(253,252,255,.92);--surface-strong:#fdfcff;--surface-inset:rgba(229,221,242,.58);
+  --ink:#221c2e;--ink-soft:#423856;--dim:#625678;
+  --acc:#6a4eb8;--acc-hi:#563d9e;--acc-deep:#442f82;--acc-ink:#fdfcff;--acc-soft:rgba(106,78,184,.11);--acc-line:rgba(106,78,184,.32);
+  --sage:#4c755f;--terracotta:#a45463;--slate:#4e698a;
+  --line:rgba(106,78,184,.14);--line-strong:rgba(106,78,184,.28);--hub-core:#fdfcff;--hub-text:#221c2e;--hub-sub:#563d9e;
+  --toast-bg:#221c2e;--toast-ink:#f5f2fa;--g1:rgba(155,126,222,.22);--g2:rgba(214,174,218,.16);--g3:rgba(166,194,232,.14);
+}
+body[data-theme=twilight]{
+  color-scheme:dark;
+  --bg:#12101c;--bg-elevated:#1a1728;--surface:rgba(28,24,44,.88);--surface-strong:rgba(34,29,54,.96);--surface-inset:rgba(14,12,24,.64);
+  --ink:#f1ecfa;--ink-soft:#d0c6e6;--dim:#9c90b8;
+  --acc:#b59cf7;--acc-hi:#d0befc;--acc-deep:#7a5ec4;--acc-ink:#141022;--acc-soft:rgba(181,156,247,.14);--acc-line:rgba(181,156,247,.38);
+  --sage:#87c29f;--terracotta:#d88c9a;--slate:#8fa9d4;
+  --line:rgba(208,190,252,.15);--line-strong:rgba(208,190,252,.3);--hub-core:#1a1728;--hub-text:#f1ecfa;--hub-sub:#b59cf7;
+  --toast-bg:#1e1a2e;--toast-ink:#f1ecfa;--g1:rgba(140,108,214,.18);--g2:rgba(196,128,168,.12);--g3:rgba(110,136,204,.14);
+}
 
 /* ── Font Families & Text Size Presets ─────────────────────────── */
 body[data-font=sans]{--serif:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;--sans:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif}

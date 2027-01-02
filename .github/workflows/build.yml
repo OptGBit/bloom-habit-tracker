@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  build-windows:
+  build-tauri-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,12 +18,54 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Resolve and stamp version
+        run: |
+          $ref = "${{ github.ref_name }}"
+          if ($ref -match '^v(\d+\.\d+\.\d+)$') { $ver = $matches[1] }
+          else { $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version }
+          "VER=$ver" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          node scripts/set-version.js $ver
       - run: npm ci
-      - run: npm run build:pc
+      - run: npm run tauri:icon
+      - run: npm run tauri:build
       - uses: actions/upload-artifact@v4
         with:
-          name: bloom-windows-exe
-          path: dist/*.exe
+          name: bloom-tauri-windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+
+  build-rust-desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-desktop
+      - name: Resolve and stamp version
+        run: |
+          $ref = "${{ github.ref_name }}"
+          if ($ref -match '^v(\d+\.\d+\.\d+)$') { $ver = $matches[1] }
+          else { $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version }
+          "VER=$ver" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          node scripts/set-version.js $ver
+      - run: cargo build --release --manifest-path rust-desktop/Cargo.toml
+      - name: Stage versioned desktop executable
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-rust | Out-Null
+          Copy-Item "rust-desktop/target/release/bloom-desktop.exe" "dist-rust/Bloom-v$($env:VER)-rust-desktop-win64.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bloom-rust-desktop
+          path: dist-rust/*.exe
 
   build-android:
     runs-on: ubuntu-latest
@@ -37,22 +79,39 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Resolve and stamp version
+        run: |
+          REF="${{ github.ref_name }}"
+          if [[ "$REF" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            VER="${BASH_REMATCH[1]}"
+          else
+            VER=$(node -p "require('./package.json').version")
+          fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          node scripts/set-version.js "$VER"
       - run: npm ci
       - run: npm run sync:android
       - name: Build Android Debug APK
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug
+      - name: Stage versioned Android APK
+        run: |
+          mkdir -p dist-android
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist-android/Bloom-v${VER}-android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: bloom-android-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: dist-android/*.apk
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-windows, build-android]
+    needs: [build-tauri-windows, build-rust-desktop, build-android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
@@ -62,8 +121,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          ls -la release-assets
+          test -n "$(ls -A release-assets)"
+          VER="${TAG#v}"
+          node -e '
+            const fs = require("fs");
+            const ver = process.argv[1];
+            const log = fs.readFileSync("CHANGELOG.md", "utf8").replace(/\r\n/g, "\n");
+            const hdr = "## [" + ver + "]";
+            const start = log.startsWith(hdr) ? 0 : log.indexOf("\n" + hdr);
+            const bodyStart = start >= 0 ? log.indexOf("\n", start + 1) + 1 : -1;
+            const end = bodyStart > 0 ? log.indexOf("\n## [", bodyStart) : -1;
+            const raw = bodyStart > 0 ? (end >= 0 ? log.slice(bodyStart, end) : log.slice(bodyStart)) : "";
+            const notes = raw.replace(/\n---\s*$/, "").trim();
+            if (notes) fs.writeFileSync("/tmp/release-notes.md", notes + "\n");
+          ' "$VER"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/* --clobber
+            if [ -s /tmp/release-notes.md ]; then
+              gh release edit "$TAG" --title "Bloom $TAG" --notes-file /tmp/release-notes.md
+            fi
           else
-            gh release create "$TAG" release-assets/* --title "Bloom $TAG" --generate-notes
+            if [ -s /tmp/release-notes.md ]; then
+              gh release create "$TAG" release-assets/* --title "Bloom $TAG" --notes-file /tmp/release-notes.md
+            else
+              gh release create "$TAG" release-assets/* --title "Bloom $TAG" --generate-notes
+            fi
           fi

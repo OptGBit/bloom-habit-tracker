@@ -165,6 +165,7 @@ function patchTree(){
  });
  const insp=document.getElementById('tree-inspector');if(insp)insp.innerHTML=treeInspectorHTML(first,ks);
  const hint=app.querySelector('[data-t="tree-hint"]');if(hint)hint.hidden=selLimb>=0;
+ if(typeof updateTree3D==='function')updateTree3D(gs.ratio);
 }
 function tree(){
  syncSelLimb();
@@ -180,12 +181,16 @@ function tree(){
 
  const modeNote=treeMode==='shed'?'Autumn preview · all leaves shedding':treeMode==='bloom'?'Full bloom preview · golden canopy':`Live · ${gs.done}/${gs.total} today`+(gs.hasHistory?` · ${Math.round(gs.momentum*100)}% 14d rhythm`:'');
  const canopyNote=treeMode==='live'&&gs.hasHistory?`Canopy blends ${Math.round(gs.momentum*100)}% recent rhythm with ${pctToday}% today.`:'';
+ const curModel=typeof currentTreeModel==='function'?currentTreeModel():'sakura';
+ const modelBar=typeof TREE_MODELS!=='undefined'?`<div class="tree-mode-bar" role="group" aria-label="Tree model" style="margin-bottom:6px">${TREE_MODELS.map(([k,l])=>`<button type="button" class="${curModel===k?'on':''}" data-a="tmodel" data-i="${k}" aria-pressed="${curModel===k}">${l}</button>`).join('')}</div>`:'';
+ const plateContent=curModel!=='svg'&&typeof window.THREE!=='undefined'?`<div id="tree3d-host" class="tree3d-host" role="img" aria-label="Interactive 3D ${curModel} tree — drag to rotate"></div>`:art(ks,gs.ratio);
  return `<div class="eyebrow">Living Canopy</div><h1>Your <i>tree</i></h1><p>Your canopy holds your 14-day rhythm — every ritual and task you finish today adds fresh leaves and blossoms.</p>
+ ${modelBar}
  <div class="tree-mode-bar" role="group" aria-label="Canopy preview mode">
   ${[['live','Live'],['shed','Shed leaves'],['bloom','Full bloom']].map(([m,l])=>`<button type="button" class="${treeMode==m?'on':''}" data-a="tmode" data-i="${m}" aria-pressed="${treeMode==m}">${l}</button>`).join('')}
  </div>
  <div class="tree-layout">
-  <div class="tree-frame">${art(ks,gs.ratio)}<div class="tree-plate-cap"><span data-t="mode-note">${modeNote}</span><span data-t="plate-stage">${stg[1]} · ${displayPct}%</span></div><p class="tree-hint" data-t="tree-hint" ${selLimb>=0?'hidden':''}>Tap or focus any branch to inspect its streak and 14-day rhythm.</p></div>
+  <div class="tree-frame">${plateContent}<div class="tree-plate-cap"><span data-t="mode-note">${modeNote}</span><span data-t="plate-stage">${stg[1]} · ${displayPct}%</span></div><p class="tree-hint" data-t="tree-hint" ${selLimb>=0?'hidden':''}>${curModel==='svg'?'Tap or focus any branch to inspect its streak and 14-day rhythm.':'Drag to rotate your 3D tree. Switch species above anytime.'}</p></div>
   <div class="tree-side">
    <section>
     <div class="tree-stage"><b data-t="stage-name">${stg[1]}</b><small data-t="today-pct">${pctToday}% today</small></div>

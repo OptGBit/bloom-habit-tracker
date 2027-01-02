@@ -73,7 +73,7 @@ function datebar(){return `<div class="row top datebar"><button type="button" da
 function today(){
  const d=get(cur()),done=S.habits.filter(h=>d.h.includes(h)).length;
  const targetCount=d.gentle?Math.min(3,S.habits.length):S.habits.length;
- const gentleBadge=d.gentle?`<span class="gentle-badge">Gentle day · 3 count</span>`:'';
+ const gentlePill=`<button type="button" class="gentle-pill ${d.gentle?'on':''}" data-gentle aria-pressed="${!!d.gentle}" style="margin-left:10px">${d.gentle?'✦ Gentle day · 3 count':'Make today gentle'}</button>`;
  const ev=(S.events||[]).map((e,i)=>({...e,i})).filter(e=>e.d>=cur()).sort((a,b)=>a.d.localeCompare(b.d));
  const isSunday=shownDay().getDay()===0;
  const wk=thisWeek()[0],rDone=(S.reset||{})[wk]||[];
@@ -125,14 +125,20 @@ function today(){
 
  const comingUpCard=`<details class="fold-card" ${ev.length?'open':''}><summary>Coming up${ev.length?` (${ev.length})`:''}</summary><div class="fold-body">${ev.slice(0,5).map(e=>`<div class="row"><b>${new Date(e.d+'T00:00').toLocaleDateString('en',{month:'short',day:'numeric'})}</b><span>${esc(e.t)}</span><button type="button" class="tx-del" data-a="xev" data-i="${e.i}" aria-label="Delete ${esc(e.t)}">×</button></div>`).join('')}<form class="row" data-f="event"><input type="date" required value="${cur()}" aria-label="Date"><input type="text" required placeholder="Event" aria-label="Event"><button type="submit">Add</button></form></div></details>`;
 
- const paceCard=`<details class="fold-card" ${d.gentle||d.s?'open':''}><summary>Sleep and pace</summary><div class="fold-body"><div class="row" style="margin-top:0"><button type="button" data-sleep="-0.5" aria-label="Less sleep">−</button><span style="text-align:center">${d.s?d.s+' hours slept':'Log your sleep'}</span><button type="button" data-sleep="0.5" aria-label="More sleep">+</button></div><div class="row center"><button type="button" class="${d.gentle?'on':''}" data-gentle aria-pressed="${!!d.gentle}">${d.gentle?'Gentle day active':'Make it a gentle day'}</button></div>${d.gentle?'<p style="text-align:center">Gentle day: 3 habits bloom today and streaks are protected.</p>':''}</div></details>`;
+ const careItems=['Slow morning','Quiet stretch','Read for pleasure','Evening reset'];
+ const careDone=(S.care=S.care||{})[cur()]||[];
+ const careCard=`<details class="fold-card" ${careDone.length?'open':''}><summary>Your care tray${careDone.length?` (${careDone.length}/${careItems.length})`:''}</summary><div class="fold-body"><div class="care-tray">${careItems.map(c=>`<button type="button" class="care-tile ${careDone.includes(c)?'on':''}" data-a="care-toggle" data-i="${esc(c)}" aria-pressed="${careDone.includes(c)}"><b>${esc(c)}</b><small>${careDone.includes(c)?'Completed':'Make time'}</small></button>`).join('')}</div><div class="row center" style="margin-top:10px"><button type="button" class="link-toggle" data-a="care-pick">Pick one for me</button></div></div></details>`;
+
+ const sl=+(d.s||0),slPct=Math.min(1,sl/8),slLen=Math.round(slPct*126);
+ const sleepArc=`<div class="sleep-arc"><svg viewBox="0 0 120 72" role="img" aria-label="Sleep ${sl} of 8 hours"><path d="M12 62 A48 48 0 0 1 108 62" fill="none" stroke="var(--ring-bg)" stroke-width="8" stroke-linecap="round"/><path d="M12 62 A48 48 0 0 1 108 62" fill="none" stroke="var(--acc)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${slLen} 160"/><text x="60" y="54" text-anchor="middle" font-family="var(--serif)" font-size="24" fill="var(--ink)">${sl?sl+'h':'–'}</text><text x="60" y="68" text-anchor="middle" font-size="9" fill="var(--dim)">${sl>=8?'Goal reached':'8h goal'}</text></svg></div>`;
+ const paceCard=`<details class="fold-card" ${d.gentle||d.s?'open':''}><summary>Sleep and pace</summary><div class="fold-body">${sleepArc}<div class="row" style="margin-top:4px"><button type="button" data-sleep="-0.5" aria-label="Less sleep">−</button><span style="text-align:center">${d.s?d.s+' hours slept':'Log your sleep'}</span><button type="button" data-sleep="0.5" aria-label="More sleep">+</button></div><div class="row center"><button type="button" class="${d.gentle?'on':''}" data-gentle aria-pressed="${!!d.gentle}">${d.gentle?'Gentle day active':'Make it a gentle day'}</button></div>${d.gentle?'<p style="text-align:center">Gentle day: 3 habits bloom today and streaks are protected.</p>':''}</div></details>`;
 
  const resetCard=isSunday?card('Sunday reset',['Review last week','Plan next week','Tidy my space','Prep meals and clothes'].map((t,i)=>`<label class="check-lbl"><input type="checkbox" data-reset="${i}" ${rDone.includes(i)?'checked':''}><span>${t}</span></label>`).join('')+`<div class="row center"><button type="button" class="link-toggle" data-a="go-review">Open full weekly review ›</button></div>`):'';
 
- return `<div class="eyebrow">Daily Rituals</div><h1>${off?shownDay().toLocaleDateString('en',{weekday:'long'}):new Date().getHours()<12?'Good morning':new Date().getHours()<18?'Good afternoon':'Good evening'}</h1><p>${shownDay().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'})} — ${done} of ${targetCount} in bloom.${gentleBadge}</p><div class="today-bar" role="progressbar" aria-valuenow="${score(cur())}" aria-valuemin="0" aria-valuemax="100" aria-label="Daily progress"><i style="width:${score(cur())}%"></i></div><div id="garden">${garden()}</div>
+ return `<div class="eyebrow">Daily Rituals</div><h1>${off?shownDay().toLocaleDateString('en',{weekday:'long'}):new Date().getHours()<12?'Good morning':new Date().getHours()<18?'Good afternoon':'Good evening'}</h1><p>${shownDay().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'})} — ${done} of ${targetCount} in bloom.${gentlePill}</p><div class="today-bar" role="progressbar" aria-valuenow="${score(cur())}" aria-valuemin="0" aria-valuemax="100" aria-label="Daily progress"><i style="width:${score(cur())}%"></i></div><div id="garden">${garden()}</div>
  <div class="today-grid">
   <div class="today-col">${habitsCard}${tasksCard}${waterCard}</div>
-  <div class="today-col">${moodCard}${timerCard}${journalCard}${affCard}${comingUpCard}${paceCard}${resetCard}</div>
+  <div class="today-col">${moodCard}${timerCard}${journalCard}${careCard}${affCard}${comingUpCard}${paceCard}${resetCard}</div>
  </div>`;
 }
 function todayX(){return ''}

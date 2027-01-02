@@ -203,7 +203,27 @@ function readView(){
  const chips=[['All','All'],['Fav','Favorites'],['Reading','Reading'],['Want to read','Queue'],['Finished','Finished']]
   .map(([k,l])=>`<button type="button" class="${rFilter==k?'on':''}" data-a="rfilt" data-i="${k}" aria-pressed="${rFilter==k}">${l}</button>`).join('');
 
- return `<div class="eyebrow">Personal Library</div><h1>Reading <i>library</i></h1><p>Keep track of the books, passages, and words shaping your year.</p>
+ const topReading=reading.slice(0,3);
+ const topSpines=fin.slice(0,6);
+ const botSpines=fin.slice(6,18);
+ const visualShelf=`<div class="wood-shelf" role="group" aria-label="2-tier wooden bookshelf">
+  <div class="wood-shelf-row">
+   ${topReading.length?topReading.map(b=>{const idx=lib.indexOf(b);return `<button type="button" class="wood-front" data-a="bspine-open" data-i="${idx}" title="${esc(b.t)}"><span class="wood-cover" style="--sp:${esc(b.spine||'#c9a96e')}"><b>${esc(b.t)}</b>${b.a?`<small>${esc(b.a)}</small>`:''}</span><span class="wood-meta"><b>${esc(b.t)}</b><small>p.${+b.p||0}${b.tot?` / ${b.tot}`:''}</small></span></button>`}).join(''):`<button type="button" class="shelf-add-wide" data-a="bfocus-add">+ Add your first book</button>`}
+   <div class="wood-spines" style="margin-left:auto">${topSpines.map((b,si)=>{const idx=lib.indexOf(b);return `<button type="button" class="shelf-spine" style="--sp:${esc(b.spine||'#c9a96e')};height:${84+(si%3)*12}px" data-a="bspine-open" data-i="${idx}" title="${esc(b.t)}">${esc(b.t)}</button>`}).join('')}</div>
+  </div>
+  <div class="wood-plank"></div>
+  <div class="wood-shelf-row wood-bottom">
+   <div class="wood-spines">${botSpines.map((b,si)=>{const idx=lib.indexOf(b);return `<button type="button" class="shelf-spine" style="--sp:${esc(b.spine||'#c9a96e')};height:${78+(si%4)*10}px" data-a="bspine-open" data-i="${idx}" title="${esc(b.t)}">${esc(b.t)}</button>`}).join('')}<button type="button" class="shelf-add" data-a="bimport" aria-label="Import PDF or EPUB file" title="Import PDF/EPUB file">+</button></div>
+   <div class="wood-props" aria-hidden="true">
+    <div class="shelf-goal-frame"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#e4d8c5" stroke-width="3"/><circle cx="18" cy="18" r="14" fill="none" stroke="#b95642" stroke-width="3" stroke-dasharray="88" stroke-dashoffset="${(88*(1-gPct/100)).toFixed(1)}" stroke-linecap="round"/></svg><b>${fin.length}</b><small>of ${bookGoal}</small></div>
+    <div class="shelf-candle"><i class="shelf-flame"></i><u></u></div>
+    <svg class="shelf-cat" viewBox="0 0 48 52"><path d="M12 48C10 34 12 24 16 18L14 8L22 14C25 13 29 13 32 14L40 8L38 18C42 24 42 36 40 48Z" fill="#181822"/><path d="M39 44C46 42 46 34 42 32" fill="none" stroke="#181822" stroke-width="3.5" stroke-linecap="round"/><circle class="shelf-cat-eye" cx="22" cy="22" r="2.2" fill="#facc15"/><circle class="shelf-cat-eye" cx="31" cy="22" r="2.2" fill="#facc15"/></svg>
+   </div>
+  </div>
+  <div class="wood-plank"></div>
+ </div>`;
+ return `<div class="eyebrow">Personal Library</div><h1>Reading <i>library</i></h1><p>A shelf of stories — keep track of books, passages, and words shaping your year.</p>
+ ${visualShelf}
  <section class="read-kpi">
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr))">
    <div class="tile"><b>${fin.length}</b><small>books finished</small></div>
@@ -275,7 +295,14 @@ function budgetView(){
  const spentPct=limit>0?Math.min(100,Math.round(100*exp/limit)):0;
  const byCat={};
  monthTx.filter(t=>t.type!='inc').forEach(t=>{byCat[t.cat]=(byCat[t.cat]||0)+(+t.amt||0)});
- const catRows=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="cat-bar"><div class="row"><span>${esc(c)}</span><b>${fmtMoney(v,curr)}</b><small>${exp?Math.round(100*v/exp):0}%</small></div><u><i style="width:${exp?Math.round(100*v/exp):0}%"></i></u></div>`).join('');
+ const catEntries=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+ const catRows=catEntries.map(([c,v])=>`<div class="cat-bar"><div class="row"><span>${esc(c)}</span><b>${fmtMoney(v,curr)}</b><small>${exp?Math.round(100*v/exp):0}%</small></div><u><i style="width:${exp?Math.round(100*v/exp):0}%"></i></u></div>`).join('');
+ const donutColors=['#c9a96e','#8ca389','#b87a68','#8c9dad','#a68c9b','#b89b6e','#7d968d','#9e8772'];
+ let dOff=0;
+ const donutSegs=exp>0?catEntries.map(([c,v],i)=>{const pct=v/exp*100,s=`<circle cx="21" cy="21" r="15.915" fill="none" stroke="${donutColors[i%donutColors.length]}" stroke-width="5.2" stroke-dasharray="${pct.toFixed(2)} ${(100-pct).toFixed(2)}" stroke-dashoffset="${(-dOff).toFixed(2)}"/>`;dOff+=pct;return s}).join(''):'';
+ const donutHTML=exp>0?`<div class="donut-wrap"><svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Spending breakdown"><circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--ring-bg)" stroke-width="5.2"/>${donutSegs}<text x="21" y="21" text-anchor="middle" dominant-baseline="central" font-size="5.5" fill="var(--ink)" font-weight="600">${fmtMoney(exp,curr)}</text></svg><div class="donut-legend">${catRows}</div></div>`:'<p class="empty-state">No expenses recorded for this month yet.</p>';
+ const jars=S.jars=S.jars||[];
+ const jarsHTML=jars.length?`<div class="jar-grid">${jars.map((j,ji)=>{const curAmt=+j.cur||0,tgt=Math.max(1,+j.target||1),jp=Math.min(100,Math.round(100*curAmt/tgt));return `<div class="jar-card"><div class="jar-head"><b>${esc(j.name)}</b><button type="button" class="tx-del" data-a="jar-del" data-i="${ji}" aria-label="Delete ${esc(j.name)}">×</button></div><div class="jar-amt">${fmtMoney(curAmt,curr)} <small style="font-size:12px;color:var(--dim);font-weight:400">of ${fmtMoney(tgt,curr)}</small></div><div class="prog-track ${jp>=100?'sage':''}" role="progressbar" aria-valuenow="${jp}" aria-valuemin="0" aria-valuemax="100"><i style="width:${jp}%"></i></div><small style="color:var(--dim)">${jp>=100?'Goal reached':jp+'% saved'}</small><div class="row" style="margin:2px 0 0;gap:6px"><button type="button" data-a="jar-wd" data-i="${ji}">Withdraw</button><button type="button" class="on" data-a="jar-dep" data-i="${ji}">+ Deposit</button></div></div>`}).join('')}</div>`:'<p class="empty-state">Start a savings jar for a trip, rainy day, or goal.</p>';
  const rows=monthTx.map(t=>`<div class="tx-row">
   <div class="tx-info"><div class="tx-title">${esc(t.t)}</div><div class="tx-sub"><span>${new Date((t.d||iso(new Date()))+'T00:00').toLocaleDateString('en',{month:'short',day:'numeric'})}</span><span class="cat-pill">${esc(t.cat||'Other')}</span></div></div>
   <div class="tx-amt ${t.type=='inc'?'inc':'exp'}">${t.type=='inc'?'+':'−'}${fmtMoney(t.amt,curr)}</div>
@@ -311,8 +338,12 @@ function budgetView(){
   </form>
  </section>
  <section>
-  <h2>By category</h2>
-  ${catRows||'<p class="empty-state">No expenses recorded for this month yet.</p>'}
+  <h2>Where it went</h2>
+  ${donutHTML}
+ </section>
+ <section>
+  <div class="row" style="margin:0;justify-content:space-between"><h2 style="margin:0">Savings jars</h2><button type="button" class="on" data-a="jar-add" style="min-height:34px;padding:4px 12px">+ New jar</button></div>
+  ${jarsHTML}
  </section>
  <section>
   <h2>Transactions</h2>
@@ -329,10 +360,16 @@ function yearX(){
  const tile=(v,l)=>`<div class="tile"><b>${v}</b><small>${l}</small></div>`;
  const num=(k,l)=>`<label class="row"><span>${l}</span><input type="number" min="0" inputmode="numeric" data-num="${k}" value="${S[k]||0}"></label>`;
  const weeks=[...Array(52).keys()].map(w=>{const v=[...Array(7).keys()].map(i=>get(iso(new Date(+y0,0,1+w*7+i))).e).filter(x=>x!=null);const avg=v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null;const lbl=`Week ${w+1}: ${avg==null?'no energy logged':avg+'% avg'}`;return `<button type="button" class="day-sq ${v.length?'f':''}" style="opacity:${v.length?.25+avg/134:1}" title="${lbl}" aria-label="${lbl}" data-wk-energy="${lbl}"></button>`}).join('');
+ const hJar=S.happyJar=S.happyJar||[];
+ const happyCard=card(`Happiness jar (${hJar.length})`,`<form class="row" data-f="happy" style="margin-top:0"><input type="text" required name="t" placeholder="What made you smile today?" aria-label="Happy moment"><button type="submit" class="on">Add</button>${hJar.length?'<button type="button" data-a="happy-pick">Pick a memory</button>':''}</form>${hJar.slice(0,4).map((m,mi)=>`<div class="happy-item"><div><small>${esc(m.d)}</small><span>${esc(m.t)}</span></div><button type="button" class="tx-del" data-a="happy-del" data-i="${mi}" aria-label="Delete memory">×</button></div>`).join('')||'<p class="empty-state">Keep small joyful moments to revisit on quiet days.</p>'}`);
+ const letters=S.letters=S.letters||[];
+ const todayIso=iso(new Date()),defOpen=iso(plus(new Date(),30));
+ const letterCard=card(`Letters to future self (${letters.length})`,`<form data-f="letter" style="display:flex;flex-direction:column;gap:8px"><div class="row" style="margin:0"><label style="font-size:12px;color:var(--dim)">Open on</label><input type="date" name="openOn" value="${defOpen}" min="${todayIso}" required></div><textarea name="body" rows="2" required placeholder="Dear future me…" aria-label="Letter to future self"></textarea><button type="submit" class="on" style="align-self:flex-end">Seal letter</button></form>${letters.map((l,li)=>{const locked=(l.openOn||'')>todayIso;return `<div class="letter-item"><div><small>Written ${esc(l.d)} · Opens ${esc(l.openOn)}</small>${locked?'<span style="color:var(--dim)">🔒 Sealed until '+esc(l.openOn)+'</span>':`<p style="margin:4px 0 0;font-family:var(--serif);font-style:italic;font-size:17px">${esc(l.body)}</p>`}</div><button type="button" class="tx-del" data-a="letter-del" data-i="${li}" aria-label="Delete letter">×</button></div>`}).join('')}`);
  return card(`${y0} in numbers`,`<div class="grid">${tile(S.tasks.filter(t=>t.d).length,'tasks done')+tile(goals.filter(g=>pc(g)>=100).length,'goals reached')+tile(ks.reduce((a,k)=>a+keptCount(k),0),'habits done')+tile(fmtMoney(moneySaved,curr),'net saved')+tile(booksCount,'books read')+tile(ks.filter(k=>get(k).j).length,'journal entries')}</div>${txYear.length?'<p style="margin-top:8px;font-size:12px">Net saved syncs automatically from your Budget ledger.</p>':num('money','Money saved')}${(S.library||[]).length?'<p style="font-size:12px">Books read syncs automatically from your Reading library.</p>':num('books','Books read')}`)
  +goalsCard()
- +card(`${y0} energy by week`,`<div class="weeks" role="img" aria-label="Weekly average energy heatmap for ${y0}">${weeks}</div><div class="energy-legend"><span>Low</span><i style="opacity:.25"></i><i style="opacity:.55"></i><i style="opacity:.95"></i><span>High</span></div>`)
- +card('Backup &amp; data',`<p>Keep a safe copy of your habits, journal, reading library, and budget ledger.</p><div class="backup-bar"><button type="button" data-a="export">Export JSON</button><button type="button" data-a="import">Import JSON</button></div>`)}
+ +happyCard
+ +letterCard
+ +card(`${y0} energy by week`,`<div class="weeks" role="img" aria-label="Weekly average energy heatmap for ${y0}">${weeks}</div><div class="energy-legend"><span>Low</span><i style="opacity:.25"></i><i style="opacity:.55"></i><i style="opacity:.95"></i><span>High</span></div>`)}
 
 function wheel(){
  const names=Object.keys(S.areas),n=names.length,step=2*Math.PI/n,vals=names.map(k=>S.areas[k]),avg=(vals.reduce((a,b)=>a+b,0)/n).toFixed(1),low=names.reduce((a,b)=>S.areas[b]<S.areas[a]?b:a);

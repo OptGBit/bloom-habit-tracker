@@ -2,6 +2,25 @@
 
 All notable changes, fixes, and upgrades to **Bloom — Personal Ritual & Life Journal** are documented here.
 
+## [1.2.0] — 2027-01-02
+
+### Added
+- **Three.js 3D Living Tree Diorama (`js/tree3d.js`):** Interactive 3D tree with multi-species silhouettes (Pine, Willow, Golden Oak, Blossom), warm dusk lighting, root-flared trunk, earthy moss/grass base, and intentional **Shed Leaves**, **Live**, and **Full Bloom** habit states.
+- **Connected Multi-Horizon Planner (`js/views/horizon.js`):**
+  - **Yearly, Monthly, and Daily (30-Day) + Deep-Work Focus Mode** unified by a North Star & 8-Pillar tagging system (`★`, `#1–8`) with printable A4 PDF export.
+  - **Progressive Harada 64 (Open Window):** Center 3×3 + Active Pillar Zoom view with a 1-click `Full 9×9 grid` toggle and one-click promotion to Monthly projects, Habits, or Today.
+  - **Live Store Sync:** Monthly 31-day habit grids, Monthly Budget Snapshot actuals, and Daily mood/water controls read and write directly to Bloom's live `S` store.
+- **Rust / Tauri Desktop Packaging (`src-tauri/`, `rust-desktop/`):** Native Windows desktop wrapper and automated versioned GitHub Release workflow (`.github/workflows/build.yml`).
+- **Wooden Bookshelf & Visual Polish:** 2-tier wooden bookshelf on Read with framed annual goal ring, flickering candle, and subtle ambient gradient accents.
+
+### Fixed
+- **Light-mode contrast (`styles/components.css`, `styles/layout.css`):** Fixed `.on` button contrast in Alabaster/Light mode (`7.45:1` on active nav items) and improved `.wood-cover small` and `+` button contrast on the wooden shelf.
+- **Desktop sidebar rail & subtabs:** Widened desktop `#nav` to `96px` so `CALENDAR` fits cleanly without clipping, added `Review` and `Badges`, and hid redundant `.subtabs` on desktop (`>=1100px`).
+- **Mobile layout & overflow (`390px`):** Fixed horizontal overflow on Tree and Horizon `.subtabs`/`.tree-mode-bar`, capped `.fuel-list` height at `360px`, and aligned mobile `#nav` to `16px` left/right gutters.
+- **Today, Read & 3D Tree UX:** Surfaced interactive **Gentle Day** toggle above the fold on Today, pointed `+ Add your first book` to the manual add form, tuned 3D Tree camera framing (`ResizeObserver`) and `disposeTree3D()` listener cleanup, and eliminated mutating reads in Horizon (`hzReadHorizon`/`hzReadMonth`/`hzReadDay`).
+
+---
+
 ## [1.1.0] — 2026-12-30
 
 ### Added

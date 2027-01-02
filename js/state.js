@@ -75,7 +75,7 @@ function parseTags(str){
 }
 
 /* ── Safe Import Validation & Rollback Snapshot (F2) ───────────── */
-const VALID_KEYS=['habits','days','tasks','events','goals','library','budget','areas','word','aff','vision','reset','goal','money','books','board','bookGoal','currency','budgetLimit','reviews','light','theme','font','textSize','accent','customAccent','bgStyle','bgFit','bgOpacity','bgBlur','hasBg','hasAvatar','calm','readerPrefs','libraryPin','readingLog'];
+const VALID_KEYS=['habits','days','tasks','events','goals','library','budget','jars','happyJar','letters','care','areas','word','aff','vision','reset','goal','money','books','board','bookGoal','currency','budgetLimit','reviews','light','theme','font','textSize','accent','customAccent','bgStyle','bgFit','bgOpacity','bgBlur','hasBg','hasAvatar','calm','readerPrefs','libraryPin','treeModel','readingLog','horizon'];
 function validateImportData(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return {ok:false,error:'Expected a JSON object exported from Bloom.'};
  const hasKnown=VALID_KEYS.some(k=>k in raw);
@@ -119,7 +119,7 @@ function renameHabit(idx,nextName){
 }
 
 let status='Saved locally',col=null,seen={},flushT,dirtyView=false,sending=Promise.resolve();
-const BASE=KEY+'-base',LISTS=['habits','tasks','events','goals','library','budget'],FIELDS=[...LISTS,'areas','word','aff','vision','reset','goal','money','books','board','bookGoal','currency','budgetLimit','reviews','readingLog'];
+const BASE=KEY+'-base',LISTS=['habits','tasks','events','goals','library','budget'],FIELDS=[...LISTS,'areas','word','aff','vision','reset','goal','money','books','board','bookGoal','currency','budgetLimit','reviews','readingLog','horizon'];
 try{seen=JSON.parse(localStorage.getItem(BASE)||'{}')}catch(e){}
 const DEFAULTS=Object.fromEntries(FIELDS.map(k=>[k,JSON.stringify(S[k])]));
 function setStatus(t){status=t;const el=document.getElementById('sync');if(el)el.textContent=t}

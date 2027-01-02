@@ -36,7 +36,7 @@ function weekX(){
  +card('Energy this week',have.length?`<p>${Math.round(have.reduce((a,b)=>a+b,0)/have.length)}% average</p>${chart(es.map(v=>v||0),['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],'%',100)}`:`<p class="empty-state">Slide today’s energy on Today to track your rhythm.</p>`);
 }
 
-let range=30;
+let range=30,heatWeeks=12;
 function stats(){
  const habitKeys=Object.keys(S.days).filter(k=>keptCount(k)>0);
  const hasHabitData=habitKeys.length>0;
@@ -46,7 +46,8 @@ function stats(){
  const tile=(v,u,l)=>`<div class="tile"><b><span data-n="${v}">${v}</span>${u}</b><small>${l}</small></div>`;
  const wd=[1,2,3,4,5,6,0].map(d=>mean(mine.filter(k=>new Date(k+'T00:00').getDay()==d).map(score))),best=Math.max(...wd),day7=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
  const rank=S.habits.map((h,i)=>[h,hasHabitData&&mine.length?Math.round(100*mine.filter(k=>get(k).h.includes(h)).length/mine.length):0,streak(h),i]).sort((a,b)=>b[1]-a[1]);
- const start=plus(mon(),-77),heat=[...Array(84).keys()].map(i=>{const k=iso(plus(start,i)),sc=score(k);return `<button type="button" class="day-sq ${k==iso(new Date())?'td':''}" style="opacity:${.12+.88*sc/100}" title="${k}: ${sc}%" aria-label="${k}: ${sc}% of habits" data-heat="${k}"></button>`}).join('');
+ const start=plus(mon(),-(heatWeeks-1)*7),heatDays=heatWeeks*7;
+ const heat=[...Array(heatDays).keys()].map(i=>{const k=iso(plus(start,i)),sc=score(k);return `<button type="button" class="day-sq ${k==iso(new Date())?'td':''}" style="opacity:${.12+.88*sc/100}" title="${k}: ${sc}%" aria-label="${k}: ${sc}% of habits" data-heat="${k}"></button>`}).join('');
  const hasWater=ks.some(k=>(get(k).w||0)>0);
  const hasMood=last(7).some(k=>!!get(k).m);
  const emptyLine=`<p class="empty-state">Log your first check-in on Today to see trends.</p>`;
@@ -55,9 +56,10 @@ function stats(){
 ${card('Habit consistency',hasHabitData?chart(ks.map(score),names,'%',100):emptyLine)}
 ${card('Your habits, ranked',hasHabitData?rank.map(([h,v,st,i])=>`<div class="rank" style="--f:${FLOWERS[i%5]}"><div class="row"><span>${esc(h)}</span><small>${st}d streak</small><b>${v}%</b></div><u><i style="width:${v}%"></i></u></div>`).join(''):emptyLine)}
 ${card('Best day of the week',hasHabitData?`<div class="bars week">${wd.map((v,i)=>`<div class="${v&&v==best?'top1':''}">${v}<i style="height:${v*.8}px"></i>${day7[i]}</div>`).join('')}</div>`:emptyLine)}
-${card('Last 12 weeks',`<p>Tap a square to see that day.</p><div class="days heat">${heat}</div><div class="energy-legend"><span>0%</span><i style="opacity:.14"></i><i style="opacity:.5"></i><i style="opacity:.95"></i><span>100%</span></div>`)}
+${card('Your rhythm',`<div class="row" style="margin:0 0 8px;justify-content:space-between"><p style="margin:0">Tap a square to see that day.</p><div class="seg-toggle" role="group" aria-label="Rhythm span"><button type="button" class="${heatWeeks===12?'on':''}" data-a="hweeks" data-i="12" aria-pressed="${heatWeeks===12}">12w</button><button type="button" class="${heatWeeks===24?'on':''}" data-a="hweeks" data-i="24" aria-pressed="${heatWeeks===24}">24w</button></div></div><div class="days heat">${heat}</div><div class="energy-legend"><span>0%</span><i style="opacity:.14"></i><i style="opacity:.5"></i><i style="opacity:.95"></i><span>100%</span></div>`)}
 ${card('Water',hasWater?chart(ks.map(k=>get(k).w),names,' glasses',goal()):`<p class="empty-state">Log a glass of water on Today to see hydration trends.</p>`)}
 ${weekX()}
+${card('Mood in colors',`<p>Your recent emotional palette across the last 84 days.</p><div class="mood-mosaic">${[...Array(84).keys()].map(i=>{const k=iso(plus(start,i)),m=get(k).m||'';const cls=m=='😄'?'m-great':m=='🙂'?'m-good':m=='😐'?'m-ok':m=='😕'?'m-low':m=='😣'?'m-rough':'';return `<span class="mood-dot ${cls}" title="${k}: ${m||'not logged'}" aria-label="${k}: ${m||'not logged'}"></span>`}).join('')}</div>`)}
 ${card('Mood',hasMood?`<div class="row">${last(7).map(k=>`<span style="text-align:center;font-size:22px">${esc(get(k).m||'·')}<br><small>${nice(new Date(k+'T00:00'),{weekday:'narrow'})}</small></span>`).join('')}</div>`:`<p class="empty-state">Rate your mood on Today to see your weekly tone.</p>`)}
 ${habitGridCard()}`;
 }
